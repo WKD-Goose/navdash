@@ -1,0 +1,3616 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Navy Recruiting Command Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.2.1/dist/chartjs-plugin-annotation.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;700;900&amp;family=JetBrains+Mono:wght@400;500;700&amp;family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<style>
+    :root {
+      --bg-default: #020617;
+      --bg-paper: #0f172a;
+      --bg-overlay: rgba(15, 23, 42, 0.8);
+      --primary: #0EA5E9;
+      --primary-glow: rgba(14, 165, 233, 0.3);
+      --success: #10B981;
+      --warning: #F59E0B;
+      --danger: #F43F5E;
+      --neutral: #64748B;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #475569;
+      --border-subtle: #1E293B;
+      --border-active: #38BDF8;
+      --navy-blue: #003087;
+      --navy-gold: #FFD700;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: var(--bg-default);
+      color: var(--text-primary);
+      min-height: 100vh;
+    }
+
+    h1, h2, h3, h4, h5, h6 { font-family: 'Chivo', sans-serif; font-weight: 700; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .dashboard-container { display: flex; min-height: 100vh; }
+    
+    .sidebar {
+      position: fixed; left: 0; top: 0; height: 100vh; width: 240px;
+      background-color: #0a0f1a; border-right: 1px solid var(--border-subtle);
+      padding: 1.5rem 0; z-index: 50;
+    }
+
+    .sidebar-header { display: flex; align-items: center; gap: 0.75rem; padding: 0 1.5rem; margin-bottom: 2rem; }
+    .sidebar-header svg { width: 32px; height: 32px; color: var(--primary); }
+    .sidebar-header h1 { font-size: 1.125rem; color: var(--text-primary); letter-spacing: -0.025em; }
+    .sidebar-header p { font-size: 0.625rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.5rem;
+      color: var(--text-secondary); cursor: pointer; border-left: 3px solid transparent; transition: all 0.2s;
+    }
+    .nav-item:hover { background-color: rgba(14, 165, 233, 0.1); color: var(--text-primary); }
+    .nav-item.active { background-color: rgba(14, 165, 233, 0.15); color: var(--primary); border-left-color: var(--primary); }
+    .nav-item svg { width: 20px; height: 20px; }
+
+    .main-content { margin-left: 240px; padding: 1.5rem; flex: 1; min-height: 100vh; }
+
+    .glass-card { background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(12px); border: 1px solid var(--border-subtle); border-radius: 4px; }
+
+    .metric-card {
+      background: rgba(15, 23, 42, 0.7); backdrop-filter: blur(8px); border: 1px solid var(--border-subtle);
+      border-radius: 4px; padding: 1rem; transition: border-color 0.2s;
+    }
+    .metric-card:hover { border-color: var(--border-active); }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    @media (max-width: 1024px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 640px) { .summary-grid { grid-template-columns: 1fr; } .sidebar { transform: translateX(-100%); } .main-content { margin-left: 0; } }
+
+    .summary-card-label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+    .summary-card-value { font-size: 1.875rem; font-weight: 700; }
+
+    .metrics-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .metrics-grid .metric-card { flex: 1; min-width: 120px; cursor: grab; }
+    .metrics-grid .metric-card:active { cursor: grabbing; }
+
+    .progress-bar { height: 6px; background-color: var(--border-subtle); border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease-out; }
+
+    .division-card {
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(15, 23, 42, 0.7) 100%);
+      border: 1px solid var(--border-subtle); border-radius: 4px; margin-bottom: 1rem; overflow: hidden; cursor: pointer; transition: all 0.2s;
+    }
+    .division-card:hover { border-color: rgba(14, 165, 233, 0.5); }
+    .division-card.expanded { border-color: var(--primary); }
+
+    .division-header { padding: 1rem; display: flex; align-items: center; justify-content: space-between; }
+    .division-header-left { display: flex; align-items: center; gap: 0.75rem; }
+    .division-header-right { display: flex; align-items: center; gap: 1.5rem; }
+
+    .station-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .station-table th { background-color: rgba(15, 23, 42, 0.5); padding: 0.5rem; text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); border-bottom: 1px solid var(--border-subtle); }
+    .station-table td { padding: 0.5rem; border-bottom: 1px solid var(--border-subtle); }
+    .station-table tr:hover td { background-color: rgba(14, 165, 233, 0.05); }
+
+    .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; }
+    .page-title { font-size: 1.5rem; text-transform: uppercase; letter-spacing: -0.025em; }
+    .page-subtitle { font-size: 0.875rem; color: var(--text-muted); }
+
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; margin-bottom: 1.5rem; }
+    @media (max-width: 1024px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-card { padding: 1.5rem; }
+    .chart-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 1rem; }
+
+    .select-group { display: flex; gap: 0.75rem; }
+    select { padding: 0.5rem 1rem; background-color: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: 4px; color: var(--text-primary); font-family: inherit; cursor: pointer; }
+    select:focus { outline: none; border-color: var(--primary); }
+
+    .upload-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
+    @media (max-width: 1024px) { .upload-grid { grid-template-columns: 1fr; } }
+    .upload-zone { border: 2px dashed var(--border-subtle); border-radius: 8px; padding: 3rem; text-align: center; cursor: pointer; transition: all 0.2s; }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--primary); background-color: rgba(14, 165, 233, 0.05); }
+
+    .calendar { padding: 1rem; }
+    .calendar-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .calendar-nav { background: none; border: 1px solid var(--border-subtle); color: var(--text-primary); padding: 0.5rem; cursor: pointer; border-radius: 4px; }
+    .calendar-nav:hover { border-color: var(--primary); }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .calendar-day-header { padding: 0.5rem; text-align: center; font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; }
+    .calendar-day { padding: 0.75rem; text-align: center; border-radius: 4px; cursor: pointer; transition: all 0.2s; }
+    .calendar-day:hover { background-color: rgba(14, 165, 233, 0.1); }
+    .calendar-day.today { color: var(--primary); font-weight: 700; }
+    .calendar-day.selected { background-color: var(--primary); color: var(--bg-default); }
+    .calendar-day.has-upload { background-color: rgba(14, 165, 233, 0.2); }
+    .calendar-day.other-month { color: var(--text-muted); opacity: 0.5; }
+
+    .modal-overlay { position: fixed; inset: 0; background-color: rgba(0, 0, 0, 0.8); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .modal-overlay.open { opacity: 1; visibility: visible; }
+    .modal-content { background-color: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: 8px; max-width: 900px; width: 95%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 0.5rem; font-size: 1.5rem; }
+    .modal-close:hover { color: var(--text-primary); }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-bottom: 1.5rem; }
+    @media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .text-sky { color: #0EA5E9; } .text-emerald { color: #10B981; } .text-amber { color: #F59E0B; }
+    .text-violet { color: #8B5CF6; } .text-pink { color: #EC4899; } .text-red { color: #EF4444; }
+    .text-cyan { color: #06B6D4; } .text-lime { color: #84CC16; } .text-orange { color: #F97316; }
+    .text-indigo { color: #6366F1; } .text-gold { color: #FFD700; }
+
+    .hidden { display: none !important; }
+    .spinner { width: 40px; height: 40px; border: 3px solid var(--border-subtle); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 2rem auto; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast { position: fixed; top: 1rem; right: 1rem; padding: 1rem 1.5rem; background-color: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: 4px; z-index: 200; transform: translateX(120%); transition: transform 0.3s; }
+    .toast.show { transform: translateX(0); }
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--danger); }
+
+    .section-title { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 1rem; }
+    .section-title span { font-weight: 400; color: var(--text-muted); opacity: 0.6; margin-left: 0.5rem; }
+
+    /* CO's Corner Styles */
+    .co-corner-container { padding: 1rem; }
+    .co-step { background: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; position: relative; }
+    .co-step-number { position: absolute; top: -12px; left: 20px; background: var(--primary); color: var(--bg-default); width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.875rem; }
+    .co-step h3 { color: var(--text-primary); margin-bottom: 0.5rem; }
+    .co-upload-zone { border: 2px dashed var(--border-subtle); border-radius: 8px; padding: 2rem; text-align: center; cursor: pointer; transition: all 0.2s; margin-top: 1rem; }
+    .co-upload-zone:hover { border-color: var(--primary); background-color: rgba(14, 165, 233, 0.05); }
+    .co-file-name { margin-top: 0.75rem; padding: 0.5rem 1rem; background: rgba(14, 165, 233, 0.1); border-radius: 4px; color: var(--primary); display: none; }
+    .co-btn { background: linear-gradient(135deg, var(--primary) 0%, #0284c7 100%); color: white; border: none; padding: 1rem 2rem; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 1rem; transition: transform 0.2s; }
+    .co-btn:hover { transform: translateY(-2px); }
+    .co-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .co-report-output { display: none; margin-top: 2rem; }
+    .co-report-canvas { width: 100%; border-radius: 8px; }
+    .co-download-section { display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap; }
+    .co-download-btn { padding: 0.75rem 1.5rem; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; transition: transform 0.2s; }
+    .co-download-btn:hover { transform: translateY(-2px); }
+
+    .glideslope-positive { color: var(--success); }
+    .glideslope-negative { color: var(--danger); }
+
+    .clear-data-btn {
+      background: linear-gradient(135deg, #F43F5E 0%, #DC2626 100%);
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .clear-data-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(244, 63, 94, 0.3);
+    }
+    .clear-data-btn:active {
+      transform: translateY(0);
+    }
+
+    .confirm-modal {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(4px);
+      z-index: 150;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s;
+    }
+    .confirm-modal.open {
+      opacity: 1;
+      visibility: visible;
+    }
+    .confirm-modal-content {
+      background-color: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 1.5rem;
+      max-width: 400px;
+      text-align: center;
+    }
+    .confirm-modal-buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      margin-top: 1.5rem;
+    }
+    .confirm-btn {
+      padding: 0.75rem 1.5rem;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.2s;
+    }
+    .confirm-btn:hover {
+      transform: translateY(-1px);
+    }
+    .confirm-btn-cancel {
+      background-color: var(--border-subtle);
+      color: var(--text-primary);
+    }
+    .confirm-btn-delete {
+      background: linear-gradient(135deg, #F43F5E 0%, #DC2626 100%);
+      color: white;
+    }
+
+    /* Date Range Filter Styles */
+    .date-filter-container {
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .date-filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: flex-end;
+    }
+    .date-filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .date-filter-group label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .date-filter-group input[type="date"],
+    .date-filter-group select {
+      padding: 0.5rem 0.75rem;
+      background-color: var(--bg-default);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      min-width: 140px;
+    }
+    .date-filter-group input[type="date"]:focus,
+    .date-filter-group select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .date-filter-group input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      cursor: pointer;
+    }
+    .quick-select-btns {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .quick-select-btn {
+      padding: 0.5rem 1rem;
+      background-color: var(--bg-default);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quick-select-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .quick-select-btn.active {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: var(--bg-default);
+    }
+    .apply-filter-btn {
+      padding: 0.5rem 1.25rem;
+      background: linear-gradient(135deg, var(--primary) 0%, #0284c7 100%);
+      border: none;
+      border-radius: 4px;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .apply-filter-btn:hover {
+      transform: translateY(-1px);
+    }
+    .date-range-info {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+    .date-range-info span {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Scoreboard Styles */
+    .scoreboard-container {
+      padding: 0;
+    }
+    .scoreboard-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    .scoreboard-table th {
+      background-color: rgba(15, 23, 42, 0.8);
+      padding: 0.75rem 0.5rem;
+      text-align: left;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 2px solid var(--border-subtle);
+      cursor: pointer;
+      user-select: none;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .scoreboard-table th:hover {
+      color: var(--primary);
+      background-color: rgba(14, 165, 233, 0.1);
+    }
+    .scoreboard-table th.sorted-asc::after {
+      content: ' ▲';
+      color: var(--primary);
+    }
+    .scoreboard-table th.sorted-desc::after {
+      content: ' ▼';
+      color: var(--primary);
+    }
+    .scoreboard-table td {
+      padding: 0.5rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .scoreboard-table tr:hover td {
+      background-color: rgba(14, 165, 233, 0.05);
+    }
+    .scoreboard-wrapper {
+      max-height: calc(100vh - 250px);
+      overflow-y: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+    }
+
+    /* Period Ticker Display */
+    .period-ticker {
+      margin-top: 1rem;
+      padding: 0.75rem;
+      background: var(--bg-paper);
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+    }
+    .period-ticker-title {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+    .ticker-change {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+    .ticker-up {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: #10B981;
+    }
+    .ticker-down {
+      background-color: rgba(244, 63, 94, 0.15);
+      color: #F43F5E;
+    }
+    .ticker-neutral {
+      background-color: rgba(100, 116, 139, 0.15);
+      color: #94A3B8;
+    }
+
+    /* Scoreboard Ticker Section */
+    .scoreboard-ticker-section {
+      background: var(--bg-paper);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border: 1px solid var(--border-subtle);
+    }
+    .scoreboard-ticker-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: flex-end;
+      margin-bottom: 1rem;
+    }
+    .scoreboard-ticker-controls > div {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .scoreboard-ticker-controls label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .scoreboard-ticker-controls select {
+      padding: 0.5rem;
+      background: var(--bg-default);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      min-width: 150px;
+    }
+    .scoreboard-ticker-display {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+    .ticker-metric-card {
+      background: var(--bg-default);
+      border-radius: 6px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+    .ticker-metric-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+    .ticker-metric-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ticker-metric-change {
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-top: 0.25rem;
+    }
+
+    /* Tier Badges */
+    .tier-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .tier-zeus {
+      background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+      color: #1a1a1a;
+    }
+    .tier-poseidon {
+      background: linear-gradient(135deg, #C0C0C0 0%, #A8A8A8 100%);
+      color: #1a1a1a;
+    }
+    .tier-triton {
+      background: linear-gradient(135deg, #CD7F32 0%, #B8860B 100%);
+      color: #1a1a1a;
+    }
+    .tier-none {
+      background-color: var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    /* Size Badges */
+    .size-badge {
+      display: inline-block;
+      padding: 0.15rem 0.4rem;
+      border-radius: 3px;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .size-mega { background-color: rgba(139, 92, 246, 0.2); color: #A78BFA; }
+    .size-large { background-color: rgba(14, 165, 233, 0.2); color: #38BDF8; }
+    .size-medium { background-color: rgba(16, 185, 129, 0.2); color: #34D399; }
+    .size-small { background-color: rgba(251, 191, 36, 0.2); color: #FBBF24; }
+    .size-unknown { background-color: rgba(100, 116, 139, 0.2); color: #94A3B8; }
+
+    /* Sortable table headers */
+    .sortable-header {
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .sortable-header:hover {
+      color: var(--primary);
+    }
+    .station-table th.sortable-header::after {
+      content: '';
+      margin-left: 0.25rem;
+    }
+    .station-table th.sorted-asc::after {
+      content: ' ▲';
+      color: var(--primary);
+    }
+    .station-table th.sorted-desc::after {
+      content: ' ▼';
+      color: var(--primary);
+    }
+
+    /* Scoreboard filters */
+    .scoreboard-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      padding: 1rem;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .filter-group label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+<div class="dashboard-container">
+<aside class="sidebar">
+<div class="sidebar-header">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+<div><h1>NAVY REC</h1><p>Command Dashboard</p></div>
+</div>
+<nav id="nav">
+<div class="nav-item active" data-page="dashboard">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><rect height="7" width="7" x="3" y="3"></rect><rect height="7" width="7" x="14" y="3"></rect><rect height="7" width="7" x="14" y="14"></rect><rect height="7" width="7" x="3" y="14"></rect></svg>
+<span>Dashboard</span>
+</div>
+<div class="nav-item" data-page="trends">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+<span>Trends</span>
+</div>
+<div class="nav-item" data-page="upload">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" x2="12" y1="3" y2="15"></line></svg>
+<span>Upload Data</span>
+</div>
+<div class="nav-item" data-page="calendar">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><rect height="18" rx="2" ry="2" width="18" x="3" y="4"></rect><line x1="16" x2="16" y1="2" y2="6"></line><line x1="8" x2="8" y1="2" y2="6"></line><line x1="3" x2="21" y1="10" y2="10"></line></svg>
+<span>Calendar</span>
+</div>
+<div class="nav-item" data-page="cocorner">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+<span>CO's Corner</span>
+</div>
+<div class="nav-item" data-page="scoreboard">
+<svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+<span>Scoreboard</span>
+</div>
+</nav>
+</aside>
+<main class="main-content">
+<!-- Dashboard Page -->
+<div class="page" id="page-dashboard">
+<div class="page-header">
+<div><h1 class="page-title">Command Dashboard</h1><p class="page-subtitle">Real-time recruiting metrics and performance</p></div>
+<div style="display: flex; align-items: flex-start; gap: 1rem;">
+<button class="clear-data-btn" onclick="showClearConfirm()">
+<svg fill="none" height="16" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24" width="16"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line></svg>
+              Clear Data
+            </button>
+<div style="text-align: right;"><p class="page-subtitle">LAST UPDATED</p><p class="font-mono" id="last-updated"></p></div>
+</div>
+</div>
+<div class="summary-grid" id="summary-cards"></div>
+<h2 class="section-title">Command Metrics Overview <span>(Drag to reorder)</span></h2>
+<div class="metrics-grid" id="metrics-grid"></div>
+<h2 class="section-title">Divisions</h2>
+<div id="divisions-list"></div>
+</div>
+<!-- Trends Page -->
+<div class="page hidden" id="page-trends">
+<div class="page-header">
+<div><h1 class="page-title">Performance Trends</h1><p class="page-subtitle">Analyze trends by date range, month, or quarter</p></div>
+<div class="select-group">
+<select id="metric-select"></select>
+<select id="division-select"><option value="all">All Divisions</option></select>
+</div>
+</div>
+<!-- Date Range Filter -->
+<div class="date-filter-container">
+<div class="date-filter-row">
+<div class="date-filter-group">
+<label>View Type</label>
+<select id="trend-view-type" onchange="onViewTypeChange()">
+<option value="custom">Custom Date Range</option>
+<option value="month">Month to Month</option>
+<option value="quarter">Quarter to Quarter</option>
+</select>
+</div>
+<!-- Custom Date Range -->
+<div class="date-filter-row" id="custom-date-inputs">
+<div class="date-filter-group">
+<label>Start Date</label>
+<input id="trend-start-date" type="date"/>
+</div>
+<div class="date-filter-group">
+<label>End Date</label>
+<input id="trend-end-date" type="date"/>
+</div>
+</div>
+<!-- Month Selection -->
+<div class="date-filter-row" id="month-inputs" style="display: none;">
+<div class="date-filter-group">
+<label>From Month</label>
+<select id="trend-start-month">
+<option value="10">October</option>
+<option value="11">November</option>
+<option value="12">December</option>
+<option value="01">January</option>
+<option value="02">February</option>
+<option value="03">March</option>
+<option value="04">April</option>
+<option value="05">May</option>
+<option value="06">June</option>
+<option value="07">July</option>
+<option value="08">August</option>
+<option value="09">September</option>
+</select>
+</div>
+<div class="date-filter-group">
+<label>Year</label>
+<select id="trend-start-year"></select>
+</div>
+<div class="date-filter-group">
+<label>To Month</label>
+<select id="trend-end-month">
+<option value="10">October</option>
+<option value="11">November</option>
+<option value="12">December</option>
+<option value="01">January</option>
+<option value="02">February</option>
+<option value="03">March</option>
+<option value="04">April</option>
+<option value="05">May</option>
+<option value="06">June</option>
+<option value="07">July</option>
+<option value="08">August</option>
+<option value="09">September</option>
+</select>
+</div>
+<div class="date-filter-group">
+<label>Year</label>
+<select id="trend-end-year"></select>
+</div>
+</div>
+<!-- Quarter Selection -->
+<div class="date-filter-row" id="quarter-inputs" style="display: none;">
+<div class="date-filter-group">
+<label>From Quarter</label>
+<select id="trend-start-quarter">
+<option value="Q1">Q1 (Oct-Dec)</option>
+<option value="Q2">Q2 (Jan-Mar)</option>
+<option value="Q3">Q3 (Apr-Jun)</option>
+<option value="Q4">Q4 (Jul-Sep)</option>
+</select>
+</div>
+<div class="date-filter-group">
+<label>FY</label>
+<select id="trend-start-fy"></select>
+</div>
+<div class="date-filter-group">
+<label>To Quarter</label>
+<select id="trend-end-quarter">
+<option value="Q1">Q1 (Oct-Dec)</option>
+<option value="Q2">Q2 (Jan-Mar)</option>
+<option value="Q3">Q3 (Apr-Jun)</option>
+<option value="Q4">Q4 (Jul-Sep)</option>
+</select>
+</div>
+<div class="date-filter-group">
+<label>FY</label>
+<select id="trend-end-fy"></select>
+</div>
+</div>
+<button class="apply-filter-btn" onclick="applyDateFilter()">Apply Filter</button>
+</div>
+<!-- Quick Select Buttons -->
+<div style="margin-top: 1rem;">
+<label style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.5rem;">Quick Select</label>
+<div class="quick-select-btns">
+<button class="quick-select-btn" onclick="quickSelectDays(7)">Last 7 Days</button>
+<button class="quick-select-btn" onclick="quickSelectDays(14)">Last 14 Days</button>
+<button class="quick-select-btn" onclick="quickSelectDays(30)">Last 30 Days</button>
+<button class="quick-select-btn" onclick="quickSelectCurrentMonth()">This Month</button>
+<button class="quick-select-btn" onclick="quickSelectCurrentQuarter()">This Quarter</button>
+<button class="quick-select-btn" onclick="quickSelectAll()">All Data</button>
+</div>
+</div>
+<div class="date-range-info" id="date-range-info">
+            Showing data for: <span id="date-range-display">All available dates</span>
+</div>
+</div>
+<div class="charts-grid">
+<div class="glass-card chart-card"><h3 class="chart-title" id="chart-title-1">Daily Trend</h3><canvas id="weekly-chart"></canvas></div>
+<div class="glass-card chart-card">
+<h3 class="chart-title" id="chart-title-2">Period Comparison</h3>
+<canvas id="monthly-chart"></canvas>
+<div class="period-ticker" id="period-ticker" style="display: none;"></div>
+</div>
+<div class="glass-card chart-card"><h3 class="chart-title">Division Performance</h3><div style="height: 300px;"><canvas id="division-chart"></canvas></div></div>
+<div class="glass-card chart-card"><h3 class="chart-title">Top 10 Stations by % to Goal</h3><div style="height: 400px;"><canvas id="stations-chart"></canvas></div></div>
+</div>
+<div class="summary-grid" id="trend-stats"></div>
+</div>
+<!-- Upload Page -->
+<div class="page hidden" id="page-upload">
+<h1 class="page-title" style="margin-bottom: 1.5rem;">Upload Daily Report</h1>
+<div class="upload-grid">
+<div class="glass-card" style="padding: 1.5rem;">
+<h2 class="section-title">Select Report Date</h2>
+<div class="calendar" id="upload-calendar"></div>
+<p style="margin-top: 1rem; color: var(--text-muted);">Selected: <span class="font-mono text-sky" id="selected-date"></span></p>
+</div>
+<div class="glass-card" style="padding: 1.5rem;">
+<h2 class="section-title">Upload Excel File</h2>
+<div class="upload-zone" id="upload-zone">
+<svg fill="none" height="48" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 1rem; display: block; color: var(--text-muted);" viewbox="0 0 24 24" width="48"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" x2="8" y1="13" y2="13"></line><line x1="16" x2="8" y1="17" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+<p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Drag and drop your Excel file here</p>
+<p style="color: var(--text-muted); font-size: 0.875rem;">or click to browse</p>
+</div>
+<input accept=".xlsx,.xls" id="file-input" style="display: none;" type="file"/>
+</div>
+</div>
+</div>
+<!-- Calendar Page -->
+<div class="page hidden" id="page-calendar">
+<h1 class="page-title" style="margin-bottom: 1.5rem;">Upload Calendar</h1>
+<div class="upload-grid">
+<div class="glass-card" style="padding: 1.5rem;"><div class="calendar" id="history-calendar"></div></div>
+<div class="glass-card" style="padding: 1.5rem;">
+<h2 class="section-title" id="uploads-title">Uploads for</h2>
+<div id="uploads-list"></div>
+</div>
+</div>
+</div>
+<!-- CO's Corner Page -->
+<div class="page hidden" id="page-cocorner">
+<div class="page-header">
+<div><h1 class="page-title">CO's Corner</h1><p class="page-subtitle">NRS Incentive Report Generator - OPS Center Edition</p></div>
+</div>
+<div class="co-corner-container">
+<div class="co-step">
+<span class="co-step-number">1</span>
+<h3>Upload Current Week Excel File</h3>
+<p style="color: var(--text-muted); margin-top: 0.5rem;">Upload the "Annual Goals &amp; Attn" sheet from your weekly tracking spreadsheet.</p>
+<div class="co-upload-zone" id="coUploadZone">
+<div style="font-size: 48px; margin-bottom: 15px;">📊</div>
+<p style="font-size: 1rem; font-weight: 600; color: var(--primary);">Drop Excel file here or click to browse</p>
+<p style="color: var(--text-muted); margin-top: 10px;">Must contain "Annual Goals &amp; Attn" sheet</p>
+</div>
+<input accept=".xlsx,.xls" id="coFileInput" style="display: none;" type="file"/>
+<div class="co-file-name" id="coFileName"></div>
+</div>
+<div class="co-step">
+<span class="co-step-number">2</span>
+<h3>Upload Previous Week Excel File (Optional)</h3>
+<p style="color: var(--text-muted); margin-top: 0.5rem;">Upload last week's file to calculate "Weekly Warriors" - top 5 biggest glideslope improvements.</p>
+<div class="co-upload-zone" id="coUploadZonePrevious">
+<div style="font-size: 48px; margin-bottom: 15px;">📈</div>
+<p style="font-size: 1rem; font-weight: 600; color: var(--primary);">Drop previous week's file here or click to browse</p>
+<p style="color: var(--text-muted); margin-top: 10px;">Optional - for week-to-week comparison</p>
+</div>
+<input accept=".xlsx,.xls" id="coFileInputPrevious" style="display: none;" type="file"/>
+<div class="co-file-name" id="coFileNamePrevious"></div>
+</div>
+<div class="co-step" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.1) 0%, rgba(14, 165, 233, 0.05) 100%); border-left-color: var(--primary);">
+<span class="co-step-number">2b</span>
+<h3>📊 Upload Historical Weeks for Trend Analysis (Optional)</h3>
+<p style="color: var(--text-muted); margin-top: 0.5rem;">
+<strong>Upload as many past weeks as you want!</strong> Select multiple Excel files to show trend lines in station modals.
+            </p>
+<div class="co-upload-zone" id="coUploadZoneHistorical" style="border-color: var(--primary);">
+<div style="font-size: 48px; margin-bottom: 15px;">📊</div>
+<p style="font-size: 1rem; font-weight: 600; color: var(--primary);">Drop multiple Excel files here or click to browse</p>
+<p style="color: var(--text-muted); margin-top: 10px;">Select ALL your historical weeks at once (Ctrl+Click or Shift+Click)</p>
+<p style="color: var(--primary); margin-top: 10px; font-size: 0.875rem; font-weight: 600;">✨ No limit! Upload 5, 10, 20+ weeks</p>
+</div>
+<input accept=".xlsx,.xls" id="coFileInputHistorical" multiple="" style="display: none;" type="file"/>
+<div id="coHistoricalFilesList" style="margin-top: 15px; padding: 15px; background: var(--bg-paper); border-radius: 8px; display: none;"></div>
+<button id="coProcessHistoricalBtn" style="margin-top: 1rem; padding: 0.75rem 1.5rem; background: linear-gradient(135deg, var(--primary) 0%, #0284c7 100%); color: white; border: none; border-radius: 8px; font-size: 0.875rem; font-weight: 700; cursor: pointer; display: none;">
+              📊 Process Historical Weeks
+            </button>
+<div id="coHistoricalProcessStatus" style="margin-top: 0.75rem; color: var(--primary); font-weight: 600; display: none;"></div>
+<div style="margin-top: 1rem; padding: 1rem; background: var(--bg-paper); border-radius: 8px; border: 1px solid var(--border-subtle);">
+<p style="color: var(--text-muted); font-size: 0.875rem; margin: 0;">
+                💡 <strong>Tips:</strong><br/>
+                • <strong style="color: var(--danger);">Name files with numbers first: 1_file.xlsx, 2_file.xlsx, 3_file.xlsx</strong><br/>
+                • Upload in any order - tool sorts by number<br/>
+                • More weeks = better trends! Minimum 2 for trends, no maximum
+              </p>
+</div>
+</div>
+<div class="co-step">
+<span class="co-step-number">3</span>
+<h3>Set Report Date</h3>
+<div style="margin-top: 1rem;">
+<label style="color: var(--text-secondary); display: block; margin-bottom: 0.5rem;">Current Week Report Date</label>
+<input id="coReportDate" placeholder="e.g., 09DEC25" style="padding: 0.75rem 1rem; background: var(--bg-default); border: 1px solid var(--border-subtle); border-radius: 4px; color: var(--text-primary); font-size: 1rem; width: 200px;" type="text" value=""/>
+<p style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.5rem;">Format: DDMMMYY (Projections auto-calculated +5 and +10 production days)</p>
+</div>
+</div>
+<button class="co-btn" disabled="" id="coGenerateBtn">🚀 Generate Interactive Report</button>
+<div id="coStatusMessage" style="margin-top: 1rem; color: var(--text-secondary);"></div>
+<div class="co-report-output" id="coReportOutput">
+<h2 style="color: var(--primary); margin-bottom: 1rem;">📊 Your Interactive Report</h2>
+<p style="color: var(--text-muted); margin-bottom: 1rem;">Click on any station card to see detailed breakdown</p>
+<canvas class="co-report-canvas" id="coReportCanvas"></canvas>
+<div class="co-download-section">
+<button class="co-download-btn" id="coDownloadBtn" style="background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white;">⬇️ Download PNG</button>
+<button class="co-download-btn" id="coDownloadPdfBtn" style="background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%); color: white;">📄 Download PDF</button>
+<button class="co-download-btn" id="coExportDataBtn" style="background: linear-gradient(135deg, #6f42c1 0%, #5a32a3 100%); color: white;">📋 Export Data</button>
+</div>
+</div>
+<div id="coExportSection" style="display: none; margin-top: 2rem; padding: 1.5rem; background: var(--bg-paper); border-radius: 12px;">
+<h3 style="color: var(--primary); margin-bottom: 1rem;">📋 Export Data</h3>
+<p style="color: var(--text-muted); margin-bottom: 1rem;">Copy this data for deployment or records:</p>
+<textarea id="coExportDataText" readonly="" style="width: 100%; height: 200px; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 1rem; border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--bg-default); color: var(--text-primary);"></textarea>
+<button id="coCopyDataBtn" style="margin-top: 1rem; background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer;">
+              📋 Copy to Clipboard
+            </button>
+<p id="coCopyStatus" style="margin-top: 0.75rem; color: var(--success); font-weight: 600; display: none;">✅ Copied to clipboard!</p>
+</div>
+</div>
+</div>
+<!-- CO Station Modal -->
+<div class="modal-overlay" id="co-station-modal">
+<div class="modal-content" style="max-width: 1000px;">
+<div class="modal-header" style="background: linear-gradient(135deg, #003087 0%, #0056b3 100%); padding: 1.5rem;">
+<button class="modal-close" onclick="closeCOStationModal()" style="position: absolute; top: 1rem; right: 1rem; background: rgba(255,255,255,0.2); border: none; color: white; width: 36px; height: 36px; border-radius: 50%; font-size: 1.5rem; cursor: pointer;">×</button>
+<h2 id="co-modal-title" style="font-size: 1.5rem; color: white;"></h2>
+<div id="co-modal-badges" style="margin-top: 0.75rem;"></div>
+</div>
+<div id="co-modal-body" style="padding: 1.5rem; max-height: 70vh; overflow-y: auto;"></div>
+</div>
+</div>
+<!-- Scoreboard Page -->
+<div class="page hidden" id="page-scoreboard">
+<div class="page-header">
+<div><h1 class="page-title">Scoreboard</h1><p class="page-subtitle">All stations ranked by performance with tier status</p></div>
+</div>
+<!-- Station Ticker Section -->
+<div class="scoreboard-ticker-section">
+<h3 style="color: var(--primary); font-size: 0.875rem; margin-bottom: 0.75rem;">📊 Station Performance Tracker</h3>
+<div class="scoreboard-ticker-controls">
+<div>
+<label>From Date</label>
+<select id="ticker-start-date" onchange="updateScoreboardTicker()">
+<option value="">Select Start Date</option>
+</select>
+</div>
+<div>
+<label>To Date</label>
+<select id="ticker-end-date" onchange="updateScoreboardTicker()">
+<option value="">Select End Date</option>
+</select>
+</div>
+<div>
+<label>Station</label>
+<select id="ticker-station" onchange="updateScoreboardTicker()">
+<option value="">Select Station</option>
+</select>
+</div>
+</div>
+<div class="scoreboard-ticker-display" id="scoreboard-ticker-display" style="display: none;"></div>
+</div>
+<!-- Scoreboard Filters -->
+<div class="scoreboard-filters">
+<div class="filter-group">
+<label>Division</label>
+<select id="scoreboard-division-filter" onchange="renderScoreboard()">
+<option value="all">All Divisions</option>
+</select>
+</div>
+<div class="filter-group">
+<label>Size</label>
+<select id="scoreboard-size-filter" onchange="renderScoreboard()">
+<option value="all">All Sizes</option>
+<option value="MEGA">Mega</option>
+<option value="LARGE">Large</option>
+<option value="MEDIUM">Medium</option>
+<option value="SMALL">Small</option>
+</select>
+</div>
+<div class="filter-group">
+<label>Tier</label>
+<select id="scoreboard-tier-filter" onchange="renderScoreboard()">
+<option value="all">All Tiers</option>
+<option value="zeus">⚡ Zeus (140%+)</option>
+<option value="poseidon">🔱 Poseidon (120-140%)</option>
+<option value="triton">🐚 Triton (100-120%)</option>
+<option value="none">Below 100%</option>
+</select>
+</div>
+</div>
+<!-- Tier Legend -->
+<div style="display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
+<div style="display: flex; align-items: center; gap: 0.5rem;">
+<span class="tier-badge tier-zeus">⚡ Zeus</span>
+<span style="font-size: 0.75rem; color: var(--text-muted);">Above 140%</span>
+</div>
+<div style="display: flex; align-items: center; gap: 0.5rem;">
+<span class="tier-badge tier-poseidon">🔱 Poseidon</span>
+<span style="font-size: 0.75rem; color: var(--text-muted);">120% - 140%</span>
+</div>
+<div style="display: flex; align-items: center; gap: 0.5rem;">
+<span class="tier-badge tier-triton">🐚 Triton</span>
+<span style="font-size: 0.75rem; color: var(--text-muted);">100% - 120%</span>
+</div>
+</div>
+<!-- Scoreboard Table -->
+<div class="scoreboard-wrapper">
+<table class="scoreboard-table" id="scoreboard-table">
+<thead>
+<tr>
+<th class="sortable-header" data-sort="rank">#</th>
+<th class="sortable-header" data-sort="station">Station</th>
+<th class="sortable-header" data-sort="division">Division</th>
+<th class="sortable-header" data-sort="size">Size</th>
+<th class="sortable-header" data-sort="tier">Tier</th>
+<th class="sortable-header" data-sort="alnav_glideslope">GLIDE %</th>
+<th class="sortable-header" data-sort="alnav_attn">ALNAV</th>
+<th class="sortable-header" data-sort="ac_attn">AC</th>
+<th class="sortable-header" data-sort="rc_attn">RC</th>
+<th class="sortable-header" data-sort="nat_attn">NAT</th>
+<th class="sortable-header" data-sort="tar_attn">TAR</th>
+<th class="sortable-header" data-sort="nuke_attn">NUKE</th>
+<th class="sortable-header" data-sort="nso_attn">NSO</th>
+<th class="sortable-header" data-sort="nns_attn">NNS</th>
+<th class="sortable-header" data-sort="ttcu_attn">TTCU</th>
+<th class="sortable-header" data-sort="pri_rate_attn">PRI</th>
+</tr>
+</thead>
+<tbody id="scoreboard-body"></tbody>
+</table>
+</div>
+<div id="scoreboard-summary" style="margin-top: 1rem; padding: 1rem; background: var(--bg-paper); border: 1px solid var(--border-subtle); border-radius: 4px;"></div>
+</div>
+</main>
+</div>
+<!-- Station Modal -->
+<div class="modal-overlay" id="station-modal">
+<div class="modal-content">
+<div class="modal-header"><h2 id="modal-title"></h2><button class="modal-close" onclick="closeModal()">×</button></div>
+<div class="stats-grid" id="modal-metrics"></div>
+<h3 class="section-title" id="modal-recruiters-title"></h3>
+<table class="station-table" id="modal-recruiters-table"><thead><tr><th>Name</th><th>NCO</th><th>Loss</th><th>Net</th></tr></thead><tbody id="modal-recruiters"></tbody></table>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<!-- Clear Data Confirmation Modal -->
+<div class="confirm-modal" id="clear-confirm-modal">
+<div class="confirm-modal-content">
+<svg fill="none" height="48" stroke="#F43F5E" stroke-width="2" style="margin-bottom: 1rem;" viewbox="0 0 24 24" width="48"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" x2="12" y1="9" y2="13"></line><line x1="12" x2="12.01" y1="17" y2="17"></line></svg>
+<h3 style="color: var(--text-primary); margin-bottom: 0.5rem;">Clear All Data?</h3>
+<p style="color: var(--text-muted);">This will permanently delete all divisions, stations, recruiters, and upload history. This action cannot be undone.</p>
+<div class="confirm-modal-buttons">
+<button class="confirm-btn confirm-btn-cancel" onclick="hideClearConfirm()">Cancel</button>
+<button class="confirm-btn confirm-btn-delete" onclick="clearAllData()">Delete All</button>
+</div>
+</div>
+</div>
+<script>
+        // Standalone mode (no backend):
+    // Data is stored in the browser (localStorage) keyed by upload date.
+    const STORAGE_KEY = 'navdash_datasets_v1';
+    const STORAGE_CURRENT_DATE_KEY = 'navdash_current_date_v1';
+
+    function loadAllDatasets() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+      catch { return {}; }
+    }
+    function saveAllDatasets(datasets) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(datasets || {}));
+    }
+    function getCurrentDateKey() {
+      return localStorage.getItem(STORAGE_CURRENT_DATE_KEY) || '';
+    }
+    function setCurrentDateKey(dateKey) {
+      if (dateKey) localStorage.setItem(STORAGE_CURRENT_DATE_KEY, dateKey);
+    }
+
+    function normalizeHeader(h) {
+      return String(h || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[%]/g, '')
+        .replace(/[\s\-\/\.]+/g, '_')
+        .replace(/[^a-z0-9_]/g, '')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+    }
+
+    function toNumber(v) {
+      if (v === null || v === undefined) return 0;
+      if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+      const s = String(v).trim();
+      if (!s) return 0;
+      const cleaned = s.replace(/,/g, '');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function buildDivisionsFromRows(rows) {
+      const divMap = new Map();
+
+      rows.forEach(r => {
+        const division = (r.division || r.div || r.div_name || '').toString().trim() || 'UNASSIGNED';
+        const station = (r.station || r.station_name || r.stationid || r.station_id || '').toString().trim() || 'UNKNOWN';
+        const size = (r.size || r.station_size || '').toString().trim();
+        const tier = (r.tier || r.tier_level || r.tiername || '').toString().trim();
+
+        const st = { division, station, size, tier };
+
+        METRICS_CONFIG.forEach(m => {
+          const goalKey = `${m.key}_goal`;
+          const attnKey = `${m.key}_attn`;
+          const glideKey = `${m.key}_glideslope`;
+
+          st[goalKey] = toNumber(r[goalKey]);
+          st[attnKey] = toNumber(r[attnKey]);
+
+          if (m.glideslope) {
+            const provided = r[glideKey];
+            const computed = st[goalKey] > 0 ? (st[attnKey] / st[goalKey] * 100) : 0;
+            st[glideKey] = (provided === undefined || provided === null || String(provided).trim() === '')
+              ? computed
+              : (() => {
+                  const v = toNumber(provided);
+                  // Template workbooks often store glideslope as a ratio (e.g., 1.10) rather than a percent (110).
+                  // If it looks like a ratio, scale to percent for consistent display and thresholding across the UI.
+                  return (v > 0 && v < 5) ? v * 100 : v;
+                })();
+          }
+        });
+
+        if (!divMap.has(division)) divMap.set(division, { name: division, stations: [] });
+        divMap.get(division).stations.push(st);
+      });
+
+      return Array.from(divMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    function computeSummary(divisions) {
+      const divisions_count = divisions.length;
+      const stations_count = divisions.reduce((sum, d) => sum + (d.stations?.length || 0), 0);
+
+      const totalGoal = divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st['alnav_goal'] || 0), 0), 0);
+      const totalAttn = divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st['alnav_attn'] || 0), 0), 0);
+      const alnav_percent = totalGoal > 0 ? (totalAttn / totalGoal * 100) : 0;
+
+      return { divisions_count, stations_count, alnav_percent };
+    }
+const METRICS_CONFIG = [
+      { key: 'alnav', label: 'ALNAV ATTN', color: '#0EA5E9', glideslope: true },
+      { key: 'ac', label: 'AC ATTN', color: '#10B981', glideslope: true },
+      { key: 'rc', label: 'RC ATTN', color: '#F59E0B', glideslope: true },
+      { key: 'nat', label: 'NAT ATTN', color: '#8B5CF6', glideslope: true },
+      { key: 'tar', label: 'TAR ATTN', color: '#EC4899', glideslope: true },
+      { key: 'nuke', label: 'NUKE ATTN', color: '#EF4444', glideslope: true },
+      { key: 'nso', label: 'NSO ATTN', color: '#06B6D4', glideslope: true },
+      { key: 'nns', label: 'NNS ATTN', color: '#84CC16', glideslope: true },
+      { key: 'ttcu', label: 'TTCU ATTN', color: '#F97316', glideslope: false },
+      { key: 'pri_rate', label: 'PRI RATE ATTN', color: '#6366F1', glideslope: false },
+    ];
+
+    let divisions = [];
+    let summary = {};
+    let uploadHistory = {};
+    let selectedDate = new Date();
+    let calendarDate = new Date();
+    let charts = {};
+    let scoreboardSort = { column: 'alnav_glideslope', direction: 'desc' };
+    let divisionSort = {}; // Store sort state per division
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initNavigation();
+      initUploadZone();
+      initCOCorner();
+      loadDashboard();
+      updateLastUpdated();
+      document.getElementById('coReportDate').value = formatDateNavy(new Date());
+    });
+
+    function formatDateNavy(date) {
+      const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+      const d = date.getDate().toString().padStart(2, '0');
+      const m = months[date.getMonth()];
+      const y = date.getFullYear().toString().slice(-2);
+      return `${d}${m}${y}`;
+    }
+
+    function initNavigation() {
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const page = item.dataset.page;
+          showPage(page);
+          document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+          item.classList.add('active');
+        });
+      });
+    }
+
+    function showPage(page) {
+      document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`page-${page}`).classList.remove('hidden');
+      if (page === 'trends') loadTrends();
+      if (page === 'upload') renderUploadCalendar();
+      if (page === 'calendar') loadCalendarPage();
+      if (page === 'scoreboard') loadScoreboard();
+    }
+
+    async function fetchAPI(endpoint) {
+      // Local (standalone) data accessor; kept to minimize code changes elsewhere.
+      const datasets = loadAllDatasets();
+      const allDateKeys = Object.keys(datasets).sort(); // YYYY-MM-DD lexical sort works
+      const activeKey = getCurrentDateKey() || (allDateKeys.slice(-1)[0] || '');
+      const active = datasets[activeKey] || {};
+
+      // Normalize endpoint parsing (supports query strings)
+      const urlObj = (() => {
+        try { return new URL(endpoint, 'https://local.example'); } catch { return null; }
+      })();
+      const path = urlObj ? urlObj.pathname : endpoint;
+      const q = urlObj ? urlObj.searchParams : new URLSearchParams();
+
+      if (path === '/divisions') return (active.divisions) || [];
+      if (path === '/summary') return (active.summary) || { divisions_count: 0, stations_count: 0, alnav_percent: 0 };
+      if (path === '/available-dates') return allDateKeys;
+      if (path === '/uploads-by-date') {
+        const out = {};
+        allDateKeys.forEach(k => {
+          out[k] = {
+            records_count: datasets[k]?.records_count || 0,
+            updated_at: datasets[k]?.updated_at || null
+          };
+        });
+        return out;
+      }
+
+      // Trends endpoint: /trends-data?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD&division=DIV%201
+      if (path === '/trends-data') {
+        const start = (q.get('start_date') || '').trim();
+        const end = (q.get('end_date') || '').trim();
+        const divFilter = (q.get('division') || 'all').trim();
+
+        const inRange = (d) => {
+          if (start && d < start) return false;
+          if (end && d > end) return false;
+          return true;
+        };
+
+        const computeForDataset = (ds) => {
+          const divs = (ds?.divisions) || [];
+          const filteredDivs = (divFilter && divFilter !== 'all')
+            ? divs.filter(d => String(d.name || '').trim() === String(divFilter).trim())
+            : divs;
+
+          const allStations = filteredDivs.flatMap(d => d.stations || []);
+          const stationsCount = Math.max(1, allStations.length);
+
+          // Avg ALNAV glideslope across stations
+          const avg_glideslope = allStations.reduce((s, st) => s + (toNumber(st.alnav_glideslope) || 0), 0) / stationsCount;
+
+          const row = { avg_glideslope };
+
+          // Metric totals
+          METRICS_CONFIG.forEach(m => {
+            const goalKey = `${m.key}_goal`;
+            const attnKey = `${m.key}_attn`;
+            row[goalKey] = allStations.reduce((s, st) => s + (toNumber(st[goalKey]) || 0), 0);
+            row[attnKey] = allStations.reduce((s, st) => s + (toNumber(st[attnKey]) || 0), 0);
+          });
+
+          // Also include ALNAV goal/attn if present on stations (some sheets may include them)
+          row['alnav_goal'] = allStations.reduce((s, st) => s + (toNumber(st.alnav_goal) || 0), 0);
+          row['alnav_attn'] = allStations.reduce((s, st) => s + (toNumber(st.alnav_attn) || 0), 0);
+
+          return row;
+        };
+
+        return allDateKeys
+          .filter(inRange)
+          .map(dateKey => {
+            const ds = datasets[dateKey];
+            const computed = computeForDataset(ds);
+            return { date: dateKey, ...computed };
+          })
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      }
+
+      
+      // Station history endpoint for Station Performance Tracker:
+      // /station-history?station=...&division=...&start_date=YYYY-MM-DD&end_date=YYYY-MM-DD
+      if (path === '/station-history') {
+        const station = (q.get('station') || '').trim();
+        const division = (q.get('division') || '').trim();
+        const start = (q.get('start_date') || '').trim();
+        const end = (q.get('end_date') || '').trim();
+        const norm = (s) => String(s || '').trim().toUpperCase();
+
+        const inRange = (d) => {
+          if (start && d < start) return false;
+          if (end && d > end) return false;
+          return true;
+        };
+
+        const results = [];
+        allDateKeys.forEach(dateKey => {
+          if (!inRange(dateKey)) return;
+          const ds = datasets[dateKey] || {};
+          const divs = (ds.divisions) || [];
+          const div = division ? divs.find(d => String(d.name || '').trim() === String(division).trim()) : null;
+          const searchDivs = div ? [div] : divs;
+
+          let found = null;
+          let foundDivName = '';
+          for (const d of searchDivs) {
+            const stations = (d && d.stations) ? d.stations : [];
+            const st = stations.find(s => norm(s.station || s.name) === norm(station));
+            if (st) { found = st; foundDivName = d.name || division || ''; break; }
+          }
+
+          if (found) {
+            results.push({
+              record_date: dateKey,
+              division: foundDivName || division || '',
+              station: found.station || found.name || station,
+              size: found.size || 'UNKNOWN',
+              tier: found.tier || null,
+
+              alnav_goal: (found.alnav_goal ?? null),
+              alnav_attn: (found.alnav_attn ?? null),
+              alnav_glideslope: (found.alnav_glideslope ?? null),
+
+              ac_goal: (found.ac_goal ?? null),
+              ac_attn: (found.ac_attn ?? null),
+              ac_glideslope: (found.ac_glideslope ?? null),
+
+              rc_goal: (found.rc_goal ?? null),
+              rc_attn: (found.rc_attn ?? null),
+              rc_glideslope: (found.rc_glideslope ?? null),
+
+              nat_goal: (found.nat_goal ?? null),
+              nat_attn: (found.nat_attn ?? null),
+              nat_glideslope: (found.nat_glideslope ?? null),
+
+              tar_goal: (found.tar_goal ?? null),
+              tar_attn: (found.tar_attn ?? null),
+              tar_glideslope: (found.tar_glideslope ?? null),
+
+              ttcu_goal: (found.ttcu_goal ?? null),
+              ttcu_attn: (found.ttcu_attn ?? null),
+              ttcu_glideslope: (found.ttcu_glideslope ?? null)
+            });
+          }
+        });
+
+        return results;
+      }
+
+// Station detail endpoint used by the modal: /station/{division}/{station}
+      if (path.startsWith('/station/')) {
+        const parts = path.split('/').filter(Boolean); // ["station", division, station]
+        const division = decodeURIComponent(parts[1] || '');
+        const station = decodeURIComponent(parts[2] || '');
+        const normalizeStation = (s) => String(s || '').trim().toUpperCase();
+        const divs = (active.divisions) || [];
+        const div = divs.find(d => String(d.name || '').trim() === String(division || '').trim());
+        const st = div?.stations?.find(s => normalizeStation(s.station) === normalizeStation(station));
+
+        const allRecruiters = (active.recruiters) || [];
+        const recruiters = allRecruiters
+          .filter(r => normalizeStation(r.station) === normalizeStation(station) && String(r.division || r.div || '').trim() !== '')
+          .filter(r => division ? (String(r.division || r.div || '').trim() === String(division).trim()) : true)
+          .map(r => ({
+            name: r.name || r.recruiter || r.recruiters || 'Unknown',
+            station: station,
+            division: division,
+            loss: toNumber(r.loss),
+            nco: toNumber(r.nco),
+            net: toNumber(r.net)
+          }));
+
+        if (!st) return null;
+        return {
+          division,
+          station,
+          tier: st.tier || '',
+          size: st.size || '',
+          metrics: st,
+          recruiters
+        };
+      }
+
+      return null;
+    }
+
+
+    function setActiveDatasetDate(dateKey) {
+      const datasets = loadAllDatasets();
+      if (!datasets[dateKey]) return false;
+      setCurrentDateKey(dateKey);
+      return true;
+    }
+
+    async function loadDashboard() {
+      [divisions, summary] = await Promise.all([fetchAPI('/divisions'), fetchAPI('/summary')]);
+      renderSummaryCards();
+      renderMetricsGrid();
+      renderDivisions();
+      initMetricsSortable();
+    }
+
+    function updateLastUpdated() {
+      const now = new Date();
+      document.getElementById('last-updated').textContent = 
+        now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+        now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderSummaryCards() {
+      const totalGlideslope = divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st.alnav_glideslope || 0), 0), 0) / Math.max(1, divisions.reduce((sum, d) => sum + d.stations.length, 0));
+      const cards = [
+        { label: 'TOTAL DIVISIONS', value: summary?.divisions_count || 0, color: 'text-sky' },
+        { label: 'ACTIVE STATIONS', value: summary?.stations_count || 0, color: 'text-emerald' },
+        { label: 'AVG ALNAV GLIDESLOPE', value: `${totalGlideslope.toFixed(1)}%`, color: totalGlideslope >= 100 ? 'text-emerald' : 'text-amber' },
+        { label: 'ALNAV PROGRESS', value: `${(summary?.alnav_percent || 0).toFixed(1)}%`, color: 'text-violet', progress: summary?.alnav_percent || 0 },
+      ];
+
+      document.getElementById('summary-cards').innerHTML = cards.map(card => `
+        <div class="metric-card">
+          <p class="summary-card-label">${card.label}</p>
+          <p class="summary-card-value font-mono ${card.color}">${card.value}</p>
+          ${card.progress !== undefined ? `<div class="progress-bar" style="margin-top: 0.75rem;"><div class="progress-fill" style="width: ${Math.min(card.progress, 100)}%; background: linear-gradient(90deg, #8B5CF6, #A78BFA);"></div></div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderMetricsGrid() {
+      const totals = {};
+      METRICS_CONFIG.forEach(m => {
+        totals[m.key] = {
+          goal: divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st[`${m.key}_goal`] || 0), 0), 0),
+          attn: divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st[`${m.key}_attn`] || 0), 0), 0),
+          glideslope: m.glideslope ? divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st[`${m.key}_glideslope`] || 0), 0), 0) / Math.max(1, divisions.reduce((sum, d) => sum + d.stations.length, 0)) : null,
+        };
+      });
+
+      // Add ALNAV Glideslope as first metric
+      const alnavGlideslope = totals['alnav'].glideslope || 0;
+      let html = `
+        <div class="metric-card" data-metric="alnav_glideslope">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">ALNAV GLIDE %</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted); cursor: grab;"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+          </div>
+          <p class="font-mono ${alnavGlideslope >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-size: 1.5rem; font-weight: 700;">${alnavGlideslope.toFixed(1)}%</p>
+          <p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem;">avg glideslope</p>
+          <div class="progress-bar"><div class="progress-fill" style="width: ${Math.min(alnavGlideslope, 150) / 1.5}%; background-color: ${alnavGlideslope >= 100 ? '#10B981' : '#F59E0B'};"></div></div>
+        </div>
+      `;
+
+      html += METRICS_CONFIG.map(m => {
+        const data = totals[m.key];
+        const percent = data.goal > 0 ? (data.attn / data.goal * 100) : 0;
+        return `
+          <div class="metric-card" data-metric="${m.key}">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <span style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">${m.label}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--text-muted); cursor: grab;"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+            </div>
+            <p class="font-mono" style="font-size: 1.25rem; font-weight: 700; color: ${m.color};">${data.attn}</p>
+            <p style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 0.5rem;">of ${data.goal} goal</p>
+            <div class="progress-bar"><div class="progress-fill" style="width: ${Math.min(percent, 100)}%; background-color: ${m.color};"></div></div>
+            <p class="font-mono" style="font-size: 0.7rem; color: ${m.color}; margin-top: 0.25rem;">${percent.toFixed(1)}%</p>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('metrics-grid').innerHTML = html;
+    }
+
+    function initMetricsSortable() {
+      new Sortable(document.getElementById('metrics-grid'), { animation: 150, ghostClass: 'sortable-ghost' });
+    }
+
+    function renderDivisions() {
+      document.getElementById('divisions-list').innerHTML = divisions.map(div => {
+        const totalGoal = div.stations.reduce((sum, s) => sum + (s.alnav_goal || 0), 0);
+        const totalAttn = div.stations.reduce((sum, s) => sum + (s.alnav_attn || 0), 0);
+        const avgGlideslope = div.stations.reduce((sum, s) => sum + (s.alnav_glideslope || 0), 0) / Math.max(1, div.stations.length);
+        const percent = totalGoal > 0 ? (totalAttn / totalGoal * 100) : 0;
+        const progressClass = percent >= 80 ? 'var(--success)' : percent >= 50 ? 'var(--warning)' : 'var(--danger)';
+
+        return `
+          <div class="division-card" id="div-${div.name.replace(' ', '-')}">
+            <div class="division-header" onclick="toggleDivision('${div.name}')">
+              <div class="division-header-left">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="chevron" style="color: var(--text-muted); transition: transform 0.2s;"><polyline points="9 18 15 12 9 6"/></svg>
+                <div>
+                  <h3 style="font-size: 1.125rem; text-transform: uppercase; letter-spacing: -0.025em;">${div.name}</h3>
+                  <p style="font-size: 0.75rem; color: var(--text-muted);">${div.stations.length} Stations</p>
+                </div>
+              </div>
+              <div class="division-header-right">
+                <div style="text-align: right;">
+                  <p class="font-mono ${avgGlideslope >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-size: 1.25rem; font-weight: 700;">${avgGlideslope.toFixed(1)}%</p>
+                  <p style="font-size: 0.75rem; color: var(--text-muted);">GLIDE</p>
+                </div>
+                <div style="text-align: right;">
+                  <p class="font-mono text-sky" style="font-size: 1.25rem; font-weight: 700;">${totalAttn}</p>
+                  <p style="font-size: 0.75rem; color: var(--text-muted);">of ${totalGoal} ALNAV</p>
+                </div>
+                <div style="width: 6rem;">
+                  <div class="progress-bar"><div class="progress-fill" style="width: ${Math.min(percent, 100)}%; background-color: ${progressClass};"></div></div>
+                  <p class="font-mono" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">${percent.toFixed(1)}%</p>
+                </div>
+              </div>
+            </div>
+            <div class="division-stations hidden" style="border-top: 1px solid var(--border-subtle);">
+              <table class="station-table" id="div-table-${div.name.replace(/\s/g, '-')}">
+                <thead><tr>
+                  <th class="sortable-header" data-sort="station" data-div="${div.name}">Station</th>
+                  <th class="sortable-header" data-sort="size" data-div="${div.name}">Size</th>
+                  <th class="sortable-header" data-sort="alnav_glideslope" data-div="${div.name}">GLIDE %</th>
+                  <th class="sortable-header" data-sort="alnav_attn" data-div="${div.name}">ALNAV</th>
+                  <th class="sortable-header" data-sort="ac_attn" data-div="${div.name}">AC</th>
+                  <th class="sortable-header" data-sort="rc_attn" data-div="${div.name}">RC</th>
+                  <th class="sortable-header" data-sort="nat_attn" data-div="${div.name}">NAT</th>
+                  <th class="sortable-header" data-sort="tar_attn" data-div="${div.name}">TAR</th>
+                  <th class="sortable-header" data-sort="nuke_attn" data-div="${div.name}">NUKE</th>
+                  <th class="sortable-header" data-sort="nso_attn" data-div="${div.name}">NSO</th>
+                  <th class="sortable-header" data-sort="nns_attn" data-div="${div.name}">NNS</th>
+                  <th class="sortable-header" data-sort="ttcu_attn" data-div="${div.name}">TTCU</th>
+                  <th class="sortable-header" data-sort="pri_rate_attn" data-div="${div.name}">PRI</th>
+                </tr></thead>
+                <tbody id="div-tbody-${div.name.replace(/\s/g, '-')}">
+                  ${renderDivisionStationRows(div)}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Add click handlers for sortable headers in division tables
+      document.querySelectorAll('.station-table th.sortable-header').forEach(th => {
+        th.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const column = th.dataset.sort;
+          const divName = th.dataset.div;
+          sortDivisionTable(divName, column);
+        });
+      });
+    }
+
+    function renderDivisionStationRows(div) {
+      let stations = [...div.stations];
+      
+      // Apply sort if exists for this division
+      if (divisionSort[div.name]) {
+        const { column, direction } = divisionSort[div.name];
+        stations.sort((a, b) => {
+          let aVal = (column === 'station') ? a.station : ((column === 'size' || column === 'tier') ? (a[column] || '') : (a[column] || 0));
+          let bVal = (column === 'station') ? b.station : ((column === 'size' || column === 'tier') ? (b[column] || '') : (b[column] || 0));
+          
+          if (typeof aVal === 'string') {
+            return direction === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+          }
+          return direction === 'asc' ? aVal - bVal : bVal - aVal;
+        });
+      }
+
+      return stations.map(st => `
+        <tr onclick="event.stopPropagation(); openStationModal('${div.name}', '${st.station}')" style="cursor: pointer;">
+          <td style="font-weight: 500;">${st.station}</td>
+          <td class="font-mono">${st.size || st.tier || ''}</td>
+          <td class="font-mono ${(st.alnav_glideslope || 0) >= 100 ? 'glideslope-positive' : 'glideslope-negative'}">${(st.alnav_glideslope || 0).toFixed(1)}%</td>
+          <td class="font-mono text-sky">${st.alnav_attn || 0}</td>
+          <td class="font-mono text-emerald">${st.ac_attn || 0}</td>
+          <td class="font-mono text-amber">${st.rc_attn || 0}</td>
+          <td class="font-mono text-violet">${st.nat_attn || 0}</td>
+          <td class="font-mono text-pink">${st.tar_attn || 0}</td>
+          <td class="font-mono text-red">${st.nuke_attn || 0}</td>
+          <td class="font-mono text-cyan">${st.nso_attn || 0}</td>
+          <td class="font-mono text-lime">${st.nns_attn || 0}</td>
+          <td class="font-mono text-orange">${st.ttcu_attn || 0}</td>
+          <td class="font-mono text-indigo">${st.pri_rate_attn || 0}</td>
+        </tr>
+      `).join('');
+    }
+
+    function sortDivisionTable(divName, column) {
+      // Toggle sort direction
+      if (divisionSort[divName]?.column === column) {
+        divisionSort[divName].direction = divisionSort[divName].direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        divisionSort[divName] = {
+          column: column,
+          direction: column === 'station' ? 'asc' : 'desc'
+        };
+      }
+
+      // Find division
+      const div = divisions.find(d => d.name === divName);
+      if (!div) return;
+
+      // Re-render just the tbody
+      const tbody = document.getElementById(`div-tbody-${divName.replace(/\s/g, '-')}`);
+      if (tbody) {
+        tbody.innerHTML = renderDivisionStationRows(div);
+      }
+
+      // Update header indicators
+      const table = document.getElementById(`div-table-${divName.replace(/\s/g, '-')}`);
+      if (table) {
+        table.querySelectorAll('th.sortable-header').forEach(th => {
+          th.classList.remove('sorted-asc', 'sorted-desc');
+          if (th.dataset.sort === column) {
+            th.classList.add(divisionSort[divName].direction === 'asc' ? 'sorted-asc' : 'sorted-desc');
+          }
+        });
+      }
+    }
+
+    function toggleDivision(name) {
+      const card = document.getElementById(`div-${name.replace(' ', '-')}`);
+      const stations = card.querySelector('.division-stations');
+      const chevron = card.querySelector('.chevron');
+      stations.classList.toggle('hidden');
+      card.classList.toggle('expanded');
+      chevron.style.transform = stations.classList.contains('hidden') ? '' : 'rotate(90deg)';
+    }
+
+    async function openStationModal(division, station) {
+      const data = await fetchAPI(`/station/${encodeURIComponent(division)}/${encodeURIComponent(station)}`);
+      if (!data) return;
+
+      document.getElementById('modal-title').textContent = `${station}${data.tier ? ' (' + data.tier + ')' : ''} - ${division}`;
+      
+      // Add glideslope first, then other metrics
+      let metricsHtml = '';
+      const glideslope = data.metrics?.alnav_glideslope || 0;
+      metricsHtml += `
+        <div class="glass-card" style="padding: 0.75rem;">
+          <p style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.25rem;">ALNAV GLIDE %</p>
+          <p class="font-mono ${glideslope >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-size: 1.5rem; font-weight: 700;">${glideslope.toFixed(1)}%</p>
+          <p style="font-size: 0.75rem; color: var(--text-muted);">glideslope</p>
+        </div>
+      `;
+      
+      metricsHtml += METRICS_CONFIG.map(m => {
+        const goal = data.metrics?.[`${m.key}_goal`] || 0;
+        const attn = data.metrics?.[`${m.key}_attn`] || 0;
+        const percent = goal > 0 ? (attn / goal * 100) : 0;
+        const glide = m.glideslope ? (data.metrics?.[`${m.key}_glideslope`] || 0) : null;
+        return `
+          <div class="glass-card" style="padding: 0.75rem;">
+            <p style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.25rem;">${m.label}</p>
+            <p class="font-mono" style="font-size: 1.25rem; font-weight: 700; color: ${m.color};">${attn}</p>
+            <p style="font-size: 0.7rem; color: var(--text-muted);">of ${goal} goal</p>
+            ${glide !== null ? `<p class="font-mono ${glide >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-size: 0.7rem; margin-top: 0.25rem;">Glide: ${glide.toFixed(1)}%</p>` : ''}
+            <div class="progress-bar" style="margin-top: 0.5rem;"><div class="progress-fill" style="width: ${Math.min(percent, 100)}%; background-color: ${m.color};"></div></div>
+          </div>
+        `;
+      }).join('');
+      
+      document.getElementById('modal-metrics').innerHTML = metricsHtml;
+
+      const recruiters = data.recruiters || [];
+      document.getElementById('modal-recruiters-title').textContent = `Recruiters (${recruiters.length})`;
+      document.getElementById('modal-recruiters').innerHTML = recruiters.map(r => `
+        <tr>
+          <td style="font-weight: 500;">${r.name}</td>
+          <td class="font-mono">${r.nco || 0}</td>
+          <td class="font-mono text-red">${r.loss || 0}</td>
+          <td><span style="padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; background-color: ${r.net > 0 ? 'rgba(16,185,129,0.15)' : r.net < 0 ? 'rgba(244,63,94,0.15)' : 'rgba(100,116,139,0.15)'}; color: ${r.net > 0 ? '#10B981' : r.net < 0 ? '#F43F5E' : '#94A3B8'};">${r.net > 0 ? '+' : ''}${r.net || 0}</span></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('station-modal').classList.add('open');
+    }
+
+    function closeModal() { document.getElementById('station-modal').classList.remove('open'); }
+
+    // Trends Page - Date Range Filtering
+    let trendsData = [];
+    let availableDates = [];
+    let currentDateFilter = { start: null, end: null };
+
+    async function loadTrends() {
+      populateMetricSelect();
+      populateDivisionSelect();
+      initDateFilters();
+      await loadAvailableDates();
+      await loadTrendsData();
+      renderCharts();
+      
+      document.getElementById('metric-select').addEventListener('change', renderCharts);
+      document.getElementById('division-select').addEventListener('change', () => { loadTrendsData().then(renderCharts); });
+    }
+
+    function initDateFilters() {
+      // Populate year selects
+      const currentYear = new Date().getFullYear();
+      const yearOptions = [];
+      for (let y = currentYear - 2; y <= currentYear + 1; y++) {
+        yearOptions.push(`<option value="${y}">${y}</option>`);
+      }
+      document.getElementById('trend-start-year').innerHTML = yearOptions.join('');
+      document.getElementById('trend-end-year').innerHTML = yearOptions.join('');
+      document.getElementById('trend-start-year').value = currentYear;
+      document.getElementById('trend-end-year').value = currentYear;
+
+      // Populate FY selects
+      const fyOptions = [];
+      for (let y = currentYear - 1; y <= currentYear + 2; y++) {
+        fyOptions.push(`<option value="${y}">FY${y}</option>`);
+      }
+      document.getElementById('trend-start-fy').innerHTML = fyOptions.join('');
+      document.getElementById('trend-end-fy').innerHTML = fyOptions.join('');
+      document.getElementById('trend-start-fy').value = currentYear + 1;
+      document.getElementById('trend-end-fy').value = currentYear + 1;
+
+      // Set default dates
+      const today = new Date();
+      const thirtyDaysAgo = new Date(today);
+      thirtyDaysAgo.setDate(today.getDate() - 30);
+      document.getElementById('trend-start-date').value = formatDateISO(thirtyDaysAgo);
+      document.getElementById('trend-end-date').value = formatDateISO(today);
+    }
+
+    function formatDateISO(date) {
+      return date.toISOString().split('T')[0];
+    }
+
+    function isoToLocalDate(iso) {
+      if (!iso) return null;
+      const s = String(iso).split('T')[0]; // tolerate full ISO timestamps
+      const parts = s.split('-').map(n => parseInt(n, 10));
+      if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) return new Date(iso);
+      const [y, m, d] = parts;
+      return new Date(y, m - 1, d); // local midnight (avoids UTC shift)
+    }
+
+    function formatISODate(iso, options) {
+      const dt = isoToLocalDate(iso);
+      if (!dt || Number.isNaN(dt.getTime())) return '';
+      return dt.toLocaleDateString('en-US', options);
+    }
+
+    function onViewTypeChange() {
+      const viewType = document.getElementById('trend-view-type').value;
+      document.getElementById('custom-date-inputs').style.display = viewType === 'custom' ? 'flex' : 'none';
+      document.getElementById('month-inputs').style.display = viewType === 'month' ? 'flex' : 'none';
+      document.getElementById('quarter-inputs').style.display = viewType === 'quarter' ? 'flex' : 'none';
+    }
+
+    async function loadAvailableDates() {
+      availableDates = await fetchAPI('/available-dates') || [];
+    }
+
+    async function loadTrendsData() {
+      const division = document.getElementById('division-select').value;
+      let url = '/trends-data';
+      const params = [];
+      
+      if (currentDateFilter.start) params.push(`start_date=${currentDateFilter.start}`);
+      if (currentDateFilter.end) params.push(`end_date=${currentDateFilter.end}`);
+      if (division !== 'all') params.push(`division=${encodeURIComponent(division)}`);
+      
+      if (params.length > 0) url += '?' + params.join('&');
+      
+      trendsData = await fetchAPI(url) || [];
+    }
+
+    function applyDateFilter() {
+      const viewType = document.getElementById('trend-view-type').value;
+      
+      if (viewType === 'custom') {
+        currentDateFilter.start = document.getElementById('trend-start-date').value;
+        currentDateFilter.end = document.getElementById('trend-end-date').value;
+      } else if (viewType === 'month') {
+        const startMonth = document.getElementById('trend-start-month').value;
+        const startYear = document.getElementById('trend-start-year').value;
+        const endMonth = document.getElementById('trend-end-month').value;
+        const endYear = document.getElementById('trend-end-year').value;
+        
+        const startDate = new Date(startYear, parseInt(startMonth) - 1, 1);
+        const endDate = new Date(endYear, parseInt(endMonth), 0);
+        
+        currentDateFilter.start = formatDateISO(startDate);
+        currentDateFilter.end = formatDateISO(endDate);
+      } else if (viewType === 'quarter') {
+        const startQ = document.getElementById('trend-start-quarter').value;
+        const startFY = parseInt(document.getElementById('trend-start-fy').value);
+        const endQ = document.getElementById('trend-end-quarter').value;
+        const endFY = parseInt(document.getElementById('trend-end-fy').value);
+        
+        currentDateFilter.start = getQuarterStartDate(startQ, startFY);
+        currentDateFilter.end = getQuarterEndDate(endQ, endFY);
+      }
+
+      updateDateRangeDisplay();
+      loadTrendsData().then(renderCharts);
+    }
+
+    // Fiscal Year Quarter Dates (Q1: Oct-Dec, Q2: Jan-Mar, Q3: Apr-Jun, Q4: Jul-Sep)
+    function getQuarterStartDate(quarter, fiscalYear) {
+      const quarterMonths = { 'Q1': { month: 9, year: -1 }, 'Q2': { month: 0, year: 0 }, 'Q3': { month: 3, year: 0 }, 'Q4': { month: 6, year: 0 } };
+      const q = quarterMonths[quarter];
+      const calendarYear = fiscalYear + q.year;
+      return formatDateISO(new Date(calendarYear, q.month, 1));
+    }
+
+    function getQuarterEndDate(quarter, fiscalYear) {
+      const quarterMonths = { 'Q1': { month: 11, year: -1 }, 'Q2': { month: 2, year: 0 }, 'Q3': { month: 5, year: 0 }, 'Q4': { month: 8, year: 0 } };
+      const q = quarterMonths[quarter];
+      const calendarYear = fiscalYear + q.year;
+      const lastDay = new Date(calendarYear, q.month + 1, 0);
+      return formatDateISO(lastDay);
+    }
+
+    function updateDateRangeDisplay() {
+      const display = document.getElementById('date-range-display');
+      if (currentDateFilter.start && currentDateFilter.end) {
+        const start = new Date(currentDateFilter.start);
+        const end = new Date(currentDateFilter.end);
+        display.textContent = `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      } else {
+        display.textContent = 'All available dates';
+      }
+    }
+
+    // Quick Select Functions
+    function quickSelectDays(days) {
+      const today = new Date();
+      const pastDate = new Date(today);
+      pastDate.setDate(today.getDate() - days);
+      
+      document.getElementById('trend-view-type').value = 'custom';
+      onViewTypeChange();
+      document.getElementById('trend-start-date').value = formatDateISO(pastDate);
+      document.getElementById('trend-end-date').value = formatDateISO(today);
+      
+      currentDateFilter.start = formatDateISO(pastDate);
+      currentDateFilter.end = formatDateISO(today);
+      updateDateRangeDisplay();
+      loadTrendsData().then(renderCharts);
+      updateQuickSelectButtons(`${days}days`);
+    }
+
+    function quickSelectCurrentMonth() {
+      const today = new Date();
+      const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+      const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      
+      document.getElementById('trend-view-type').value = 'custom';
+      onViewTypeChange();
+      document.getElementById('trend-start-date').value = formatDateISO(firstDay);
+      document.getElementById('trend-end-date').value = formatDateISO(lastDay);
+      
+      currentDateFilter.start = formatDateISO(firstDay);
+      currentDateFilter.end = formatDateISO(lastDay);
+      updateDateRangeDisplay();
+      loadTrendsData().then(renderCharts);
+      updateQuickSelectButtons('thisMonth');
+    }
+
+    function quickSelectCurrentQuarter() {
+      const today = new Date();
+      const month = today.getMonth();
+      const year = today.getFullYear();
+      
+      // Determine current fiscal quarter
+      let quarterStart, quarterEnd;
+      if (month >= 9) { // Oct-Dec = Q1
+        quarterStart = new Date(year, 9, 1);
+        quarterEnd = new Date(year, 11, 31);
+      } else if (month >= 6) { // Jul-Sep = Q4
+        quarterStart = new Date(year, 6, 1);
+        quarterEnd = new Date(year, 8, 30);
+      } else if (month >= 3) { // Apr-Jun = Q3
+        quarterStart = new Date(year, 3, 1);
+        quarterEnd = new Date(year, 5, 30);
+      } else { // Jan-Mar = Q2
+        quarterStart = new Date(year, 0, 1);
+        quarterEnd = new Date(year, 2, 31);
+      }
+      
+      document.getElementById('trend-view-type').value = 'custom';
+      onViewTypeChange();
+      document.getElementById('trend-start-date').value = formatDateISO(quarterStart);
+      document.getElementById('trend-end-date').value = formatDateISO(quarterEnd);
+      
+      currentDateFilter.start = formatDateISO(quarterStart);
+      currentDateFilter.end = formatDateISO(quarterEnd);
+      updateDateRangeDisplay();
+      loadTrendsData().then(renderCharts);
+      updateQuickSelectButtons('thisQuarter');
+    }
+
+    function quickSelectAll() {
+      currentDateFilter.start = null;
+      currentDateFilter.end = null;
+      updateDateRangeDisplay();
+      loadTrendsData().then(renderCharts);
+      updateQuickSelectButtons('all');
+    }
+
+    function updateQuickSelectButtons(selected) {
+      document.querySelectorAll('.quick-select-btn').forEach(btn => btn.classList.remove('active'));
+    }
+
+    function chartOptions(isGlideslope = false) {
+      const options = {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#94A3B8' } } },
+        scales: { 
+          x: { ticks: { color: '#64748B' }, grid: { color: '#1e293b' } }, 
+          y: { ticks: { color: '#64748B' }, grid: { color: '#1e293b' } } 
+        }
+      };
+      
+      // For glideslope charts, set Y-axis dynamically and add goal lines
+      if (isGlideslope) {
+        // Get max glideslope from all stations
+        let maxGlideslope = 150; // default minimum
+        if (typeof divisions !== 'undefined' && divisions.length > 0) {
+          divisions.forEach(d => d.stations.forEach(st => {
+            if ((st.alnav_glideslope || 0) > maxGlideslope) {
+              maxGlideslope = st.alnav_glideslope;
+            }
+          }));
+        }
+        // Round up to nearest 50 for clean axis
+        maxGlideslope = Math.ceil(maxGlideslope / 50) * 50;
+        
+        options.scales.y = {
+          min: 0,
+          max: maxGlideslope,
+          ticks: { 
+            color: '#64748B',
+            stepSize: maxGlideslope > 200 ? 50 : 25,
+            callback: function(value) { return value + '%'; }
+          },
+          grid: { color: '#1e293b' }
+        };
+        
+        // Horizontal dashed goal lines at 100%, 120%, 140%
+        options.plugins.annotation = {
+          annotations: {
+            line100: {
+              type: 'line',
+              yMin: 100,
+              yMax: 100,
+              borderColor: '#10B981',
+              borderWidth: 2,
+              borderDash: [8, 4],
+              label: { content: '100% Goal', enabled: true, position: 'start', backgroundColor: '#10B981', color: '#fff', font: { size: 10 } }
+            },
+            line120: {
+              type: 'line',
+              yMin: 120,
+              yMax: 120,
+              borderColor: '#3B82F6',
+              borderWidth: 2,
+              borderDash: [8, 4],
+              label: { content: '120% Poseidon', enabled: true, position: 'start', backgroundColor: '#3B82F6', color: '#fff', font: { size: 10 } }
+            },
+            line140: {
+              type: 'line',
+              yMin: 140,
+              yMax: 140,
+              borderColor: '#FFD700',
+              borderWidth: 2,
+              borderDash: [8, 4],
+              label: { content: '140% Zeus', enabled: true, position: 'start', backgroundColor: '#FFD700', color: '#000', font: { size: 10 } }
+            }
+          }
+        };
+      }
+      
+      return options;
+    }
+
+    // Chart options for horizontal bar charts (Division Performance, Top 10 Stations)
+    function horizontalBarChartOptions(isGlideslope = false) {
+      // Get max value for X-axis scaling
+      let maxVal = 150;
+      if (isGlideslope && typeof divisions !== 'undefined' && divisions.length > 0) {
+        divisions.forEach(d => d.stations.forEach(st => {
+          if ((st.alnav_glideslope || 0) > maxVal) {
+            maxVal = st.alnav_glideslope;
+          }
+        }));
+        maxVal = Math.ceil(maxVal / 50) * 50;
+      }
+
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: { 
+          legend: { labels: { color: '#94A3B8' } }
+        },
+        scales: { 
+          x: { 
+            min: 0,
+            max: isGlideslope ? maxVal : undefined,
+            ticks: { 
+              color: '#64748B',
+              callback: isGlideslope ? function(value) { return value + '%'; } : undefined
+            }, 
+            grid: { color: '#1e293b' } 
+          }, 
+          y: { 
+            ticks: { 
+              color: '#F8FAFC',
+              font: { size: 11 },
+              autoSkip: false // Show ALL labels
+            }, 
+            grid: { color: '#1e293b' } 
+          } 
+        }
+      };
+    }
+
+    function populateMetricSelect() {
+      let html = '<option value="alnav_glideslope">ALNAV GLIDESLOPE %</option>';
+      html += METRICS_CONFIG.map(m => `<option value="${m.key}">${m.label}</option>`).join('');
+      document.getElementById('metric-select').innerHTML = html;
+    }
+
+    function populateDivisionSelect() {
+      const select = document.getElementById('division-select');
+      select.innerHTML = '<option value="all">All Divisions</option>' + divisions.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+    }
+
+    function renderCharts() {
+      const metric = document.getElementById('metric-select').value;
+      const divFilter = document.getElementById('division-select').value;
+      const isGlideslope = metric === 'alnav_glideslope';
+      const metricConfig = isGlideslope 
+        ? { key: 'alnav_glideslope', label: 'ALNAV GLIDESLOPE %', color: '#10B981' }
+        : METRICS_CONFIG.find(m => m.key === metric);
+
+      Object.values(charts).forEach(c => c?.destroy());
+
+      // Update chart titles based on view type
+      const viewType = document.getElementById('trend-view-type').value;
+      document.getElementById('chart-title-1').textContent = viewType === 'quarter' ? 'Quarterly Trend' : viewType === 'month' ? 'Monthly Trend' : 'Daily Trend';
+      document.getElementById('chart-title-2').textContent = viewType === 'quarter' ? 'Quarter Comparison' : viewType === 'month' ? 'Month Comparison' : 'Period Comparison';
+
+      // Use actual historical data if available
+      if (trendsData.length > 0) {
+        renderChartsFromHistoricalData(metric, metricConfig, divFilter, isGlideslope);
+      } else {
+        // No historical data - show message and display empty charts with current snapshot
+        renderChartsWithNoHistoricalData(metric, metricConfig, divFilter, isGlideslope);
+      }
+    }
+
+    function renderChartsWithNoHistoricalData(metric, metricConfig, divFilter, isGlideslope) {
+      // Show empty charts with a message when no historical data is available
+      const noDataMessage = 'No historical data available. Upload multiple reports on different dates to see trends.';
+      
+      // Single data point chart (current snapshot only)
+      const today = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const currentValue = isGlideslope 
+        ? divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st.alnav_glideslope || 0), 0), 0) / Math.max(1, divisions.reduce((sum, d) => sum + d.stations.length, 0))
+        : divisions.reduce((sum, d) => sum + d.stations.reduce((s, st) => s + (st[`${metric}_attn`] || 0), 0), 0);
+
+      // Weekly chart with single point and goal lines
+      const singleDatasets = isGlideslope ? [
+        { 
+          label: 'Avg Glideslope %', 
+          data: [currentValue], 
+          borderColor: metricConfig.color, 
+          backgroundColor: metricConfig.color + '33', 
+          fill: false, 
+          pointRadius: 8,
+          pointBackgroundColor: metricConfig.color,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2
+        },
+        { label: '100% Goal', data: [100], borderColor: '#10B981', borderDash: [8, 4], borderWidth: 2, fill: false, pointRadius: 0 },
+        { label: '120% Poseidon', data: [120], borderColor: '#3B82F6', borderDash: [8, 4], borderWidth: 2, fill: false, pointRadius: 0 },
+        { label: '140% Zeus', data: [140], borderColor: '#FFD700', borderDash: [8, 4], borderWidth: 2, fill: false, pointRadius: 0 }
+      ] : [
+        { label: 'Actual', data: [currentValue], borderColor: metricConfig.color, backgroundColor: metricConfig.color + '33', fill: true, pointRadius: 8 }
+      ];
+
+      charts.weekly = new Chart(document.getElementById('weekly-chart'), {
+        type: 'line',
+        data: {
+          labels: [today],
+          datasets: singleDatasets
+        },
+        options: chartOptions(isGlideslope)
+      });
+
+      // Monthly chart - empty or single bar
+      charts.monthly = new Chart(document.getElementById('monthly-chart'), {
+        type: 'bar',
+        data: {
+          labels: ['Current'],
+          datasets: [
+            { label: isGlideslope ? 'Avg Glideslope %' : 'Actual', data: [currentValue], backgroundColor: metricConfig.color }
+          ]
+        },
+        options: chartOptions(isGlideslope)
+      });
+
+      // Division performance from current data
+      const divisionData = isGlideslope ? generateDivisionGlideslope(divFilter) : generateDivisionData(metric, divFilter);
+      charts.division = new Chart(document.getElementById('division-chart'), {
+        type: 'bar',
+        data: {
+          labels: divisionData.map(d => d.name),
+          datasets: isGlideslope ? [
+            { label: 'Avg Glideslope %', data: divisionData.map(d => d.glideslope), backgroundColor: divisionData.map(d => d.glideslope >= 100 ? '#10B981' : '#F59E0B') }
+          ] : [
+            { label: 'Actual', data: divisionData.map(d => d.attn), backgroundColor: metricConfig.color },
+            { label: 'Goal', data: divisionData.map(d => d.goal), backgroundColor: '#374151' }
+          ]
+        },
+        options: horizontalBarChartOptions(isGlideslope)
+      });
+
+      // Station data - Top 10 (show full names)
+      const stationData = isGlideslope ? generateStationGlideslope() : generateStationData(metric);
+      charts.stations = new Chart(document.getElementById('stations-chart'), {
+        type: 'bar',
+        data: {
+          labels: stationData.map(d => d.name), // Full names, no truncation
+          datasets: isGlideslope ? [
+            { label: 'Glideslope %', data: stationData.map(d => d.glideslope), backgroundColor: stationData.map(d => d.glideslope >= 100 ? '#10B981' : '#F59E0B') }
+          ] : [
+            { label: '% to Goal', data: stationData.map(d => d.percent), backgroundColor: metricConfig.color }
+          ]
+        },
+        options: horizontalBarChartOptions(isGlideslope)
+      });
+
+      // Update stats
+      renderTrendStats(divisionData, metricConfig, isGlideslope);
+    }
+
+    function renderChartsFromHistoricalData(metric, metricConfig, divFilter, isGlideslope) {
+      // Daily/Period trend chart
+      const dailyLabels = trendsData.map(d => {
+        const date = new Date(d.date);
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      });
+
+      let dailyValues, targetLine;
+      if (isGlideslope) {
+        dailyValues = trendsData.map(d => d.avg_glideslope);
+        targetLine = trendsData.map(() => 100);
+      } else {
+        dailyValues = trendsData.map(d => d[`${metric}_attn`] || 0);
+        targetLine = trendsData.map(d => d[`${metric}_goal`] || 0);
+      }
+
+      // For glideslope, add trajectory lines and data points
+      const datasets = isGlideslope ? [
+        { 
+          label: 'Avg Glideslope %', 
+          data: dailyValues, 
+          borderColor: metricConfig.color, 
+          backgroundColor: metricConfig.color + '33', 
+          fill: false, 
+          tension: 0,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          pointBackgroundColor: metricConfig.color,
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2
+        },
+        // 100% Goal trajectory line (diagonal from bottom-left)
+        { 
+          label: '100% Goal Line', 
+          data: dailyLabels.map((_, i) => 100), // Horizontal at 100%
+          borderColor: '#10B981', 
+          borderDash: [8, 4], 
+          borderWidth: 2,
+          fill: false,
+          pointRadius: 0,
+          tension: 0
+        },
+        // 120% Poseidon trajectory line
+        { 
+          label: '120% Poseidon Line', 
+          data: dailyLabels.map((_, i) => 120), // Horizontal at 120%
+          borderColor: '#3B82F6', 
+          borderDash: [8, 4], 
+          borderWidth: 2,
+          fill: false,
+          pointRadius: 0,
+          tension: 0
+        },
+        // 140% Zeus trajectory line
+        { 
+          label: '140% Zeus Line', 
+          data: dailyLabels.map((_, i) => 140), // Horizontal at 140%
+          borderColor: '#FFD700', 
+          borderDash: [8, 4], 
+          borderWidth: 2,
+          fill: false,
+          pointRadius: 0,
+          tension: 0
+        }
+      ] : [
+        { label: 'Actual', data: dailyValues, borderColor: metricConfig.color, backgroundColor: metricConfig.color + '33', fill: true, tension: 0.4 },
+        { label: 'Goal', data: targetLine, borderColor: '#64748B', borderDash: [5, 5], fill: false }
+      ];
+
+      charts.weekly = new Chart(document.getElementById('weekly-chart'), {
+        type: 'line',
+        data: {
+          labels: dailyLabels,
+          datasets: datasets
+        },
+        options: chartOptions(isGlideslope)
+      });
+
+      // Aggregate by period for comparison
+      const aggregatedData = aggregateByPeriod(trendsData, metric, isGlideslope);
+      charts.monthly = new Chart(document.getElementById('monthly-chart'), {
+        type: 'bar',
+        data: {
+          labels: aggregatedData.map(d => d.label),
+          datasets: isGlideslope ? [
+            { label: 'Avg Glideslope %', data: aggregatedData.map(d => d.value), backgroundColor: metricConfig.color },
+            { label: '100% Target', data: aggregatedData.map(() => 100), backgroundColor: '#374151' }
+          ] : [
+            { label: 'Actual', data: aggregatedData.map(d => d.actual), backgroundColor: metricConfig.color },
+            { label: 'Goal', data: aggregatedData.map(d => d.goal), backgroundColor: '#374151' }
+          ]
+        },
+        options: chartOptions(isGlideslope)
+      });
+
+      // Update Period Ticker
+      updatePeriodTicker(aggregatedData, isGlideslope);
+
+      // Division performance from current data
+      const divisionData = isGlideslope ? generateDivisionGlideslope(divFilter) : generateDivisionData(metric, divFilter);
+      charts.division = new Chart(document.getElementById('division-chart'), {
+        type: 'bar',
+        data: {
+          labels: divisionData.map(d => d.name),
+          datasets: isGlideslope ? [
+            { label: 'Avg Glideslope %', data: divisionData.map(d => d.glideslope), backgroundColor: divisionData.map(d => d.glideslope >= 100 ? '#10B981' : '#F59E0B') }
+          ] : [
+            { label: 'Actual', data: divisionData.map(d => d.attn), backgroundColor: metricConfig.color },
+            { label: 'Goal', data: divisionData.map(d => d.goal), backgroundColor: '#374151' }
+          ]
+        },
+        options: horizontalBarChartOptions(isGlideslope)
+      });
+
+      // Station data - Top 10 (show full names)
+      const stationData = isGlideslope ? generateStationGlideslope() : generateStationData(metric);
+      charts.stations = new Chart(document.getElementById('stations-chart'), {
+        type: 'bar',
+        data: {
+          labels: stationData.map(d => d.name), // Full names, no truncation
+          datasets: isGlideslope ? [
+            { label: 'Glideslope %', data: stationData.map(d => d.glideslope), backgroundColor: stationData.map(d => d.glideslope >= 100 ? '#10B981' : '#F59E0B') }
+          ] : [
+            { label: '% to Goal', data: stationData.map(d => d.percent), backgroundColor: metricConfig.color }
+          ]
+        },
+        options: horizontalBarChartOptions(isGlideslope)
+      });
+
+      // Update stats
+      renderTrendStats(divisionData, metricConfig, isGlideslope);
+    }
+
+    function aggregateByPeriod(data, metric, isGlideslope) {
+      const viewType = document.getElementById('trend-view-type').value;
+      const grouped = {};
+      
+      data.forEach(d => {
+        const date = new Date(d.date);
+        let key;
+        
+        if (viewType === 'quarter') {
+          const month = date.getMonth();
+          const year = date.getFullYear();
+          let q, fy;
+          if (month >= 9) { q = 'Q1'; fy = year + 1; }
+          else if (month >= 6) { q = 'Q4'; fy = year; }
+          else if (month >= 3) { q = 'Q3'; fy = year; }
+          else { q = 'Q2'; fy = year; }
+          key = `${q} FY${fy}`;
+        } else if (viewType === 'month') {
+          key = date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+        } else {
+          // Weekly grouping for custom view
+          const weekStart = new Date(date);
+          weekStart.setDate(date.getDate() - date.getDay());
+          key = weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+        
+        if (!grouped[key]) {
+          grouped[key] = { values: [], goals: [], actuals: [] };
+        }
+        
+        if (isGlideslope) {
+          grouped[key].values.push(d.avg_glideslope || 0);
+        } else {
+          grouped[key].actuals.push(d[`${metric}_attn`] || 0);
+          grouped[key].goals.push(d[`${metric}_goal`] || 0);
+        }
+      });
+      
+      return Object.entries(grouped).map(([label, vals]) => ({
+        label,
+        value: vals.values.length > 0 ? vals.values.reduce((a, b) => a + b, 0) / vals.values.length : 0,
+        actual: vals.actuals.reduce((a, b) => a + b, 0),
+        goal: vals.goals.reduce((a, b) => a + b, 0)
+      }));
+    }
+
+    function renderTrendStats(divisionData, metricConfig, isGlideslope) {
+      if (isGlideslope) {
+        document.getElementById('trend-stats').innerHTML = divisionData.map(d => `
+          <div class="metric-card">
+            <p style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.25rem;">${d.name}</p>
+            <p class="font-mono ${d.glideslope >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-size: 1.5rem; font-weight: 700;">${d.glideslope.toFixed(1)}%</p>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">Avg Glideslope</p>
+            <div class="progress-bar" style="margin-top: 0.5rem;"><div class="progress-fill" style="width: ${Math.min(d.glideslope, 150) / 1.5}%; background-color: ${d.glideslope >= 100 ? '#10B981' : '#F59E0B'};"></div></div>
+          </div>
+        `).join('');
+      } else {
+        document.getElementById('trend-stats').innerHTML = divisionData.map(d => `
+          <div class="metric-card">
+            <p style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.25rem;">${d.name}</p>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; color: ${metricConfig.color};">${d.percent.toFixed(1)}%</p>
+            <p style="font-size: 0.75rem; color: var(--text-muted);">${d.attn} of ${d.goal} ${metricConfig.label}</p>
+            <div class="progress-bar" style="margin-top: 0.5rem;"><div class="progress-fill" style="width: ${Math.min(d.percent, 100)}%; background-color: ${metricConfig.color};"></div></div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function generateDivisionData(metric, filter) {
+      let divs = filter === 'all' ? divisions : divisions.filter(d => d.name === filter);
+      return divs.map(d => {
+        const goal = d.stations.reduce((s, st) => s + (st[`${metric}_goal`] || 0), 0);
+        const attn = d.stations.reduce((s, st) => s + (st[`${metric}_attn`] || 0), 0);
+        return { name: d.name, goal, attn, percent: goal > 0 ? (attn / goal * 100) : 0 };
+      });
+    }
+
+    function generateStationData(metric) {
+      const stations = [];
+      divisions.forEach(d => d.stations.forEach(st => {
+        const goal = st[`${metric}_goal`] || 0;
+        const attn = st[`${metric}_attn`] || 0;
+        stations.push({ name: st.station, percent: goal > 0 ? (attn / goal * 100) : 0 });
+      }));
+      return stations.sort((a, b) => b.percent - a.percent).slice(0, 10);
+    }
+
+    function generateDivisionGlideslope(filter) {
+      let divs = filter === 'all' ? divisions : divisions.filter(d => d.name === filter);
+      return divs.map(d => {
+        const avgGlideslope = d.stations.reduce((s, st) => s + (st.alnav_glideslope || 0), 0) / Math.max(1, d.stations.length);
+        return { name: d.name, glideslope: avgGlideslope };
+      });
+    }
+
+    function generateStationGlideslope() {
+      const stations = [];
+      divisions.forEach(d => d.stations.forEach(st => {
+        stations.push({ name: st.station, glideslope: st.alnav_glideslope || 0 });
+      }));
+      return stations.sort((a, b) => b.glideslope - a.glideslope).slice(0, 10);
+    }
+
+    // Upload Page
+    function initUploadZone() {
+      const zone = document.getElementById('upload-zone');
+      const input = document.getElementById('file-input');
+      zone.addEventListener('click', () => input.click());
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]); });
+      input.addEventListener('change', e => { if (e.target.files[0]) uploadFile(e.target.files[0]); });
+    }
+
+    async function uploadFile(file) {
+      const selectedDateKey = formatDate(selectedDate); // YYYY-MM-DD
+      const selectedDateStr = formatDateDisplay(selectedDate);
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+
+        // Prefer the metrics sheet used by your provided workbook.
+        const preferred = 'Annual Goals & Attn';
+        const sheetName = (wb.SheetNames || []).includes(preferred) ? preferred : (wb.SheetNames[0] || '');
+        if (!sheetName) throw new Error('No worksheet found in the uploaded file.');
+        const ws = wb.Sheets[sheetName];
+
+        const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        // Normalize headers and adapt the workbook's column conventions to the dashboard's expected schema.
+        const rows = rawRows.map(row => {
+          const out = {};
+          Object.keys(row || {}).forEach(k => { out[normalizeHeader(k)] = row[k]; });
+
+          // Column aliases from the provided Excel template
+          if (!out.station && out.stations) out.station = String(out.stations).trim();
+          if (!out.division && out.div) out.division = String(out.div).trim();
+          // SIZE from template should map to station size (not tier)
+          if (!out.size && out.station_size) out.size = String(out.station_size).trim();
+          if (out.size) out.size = String(out.size).trim();
+
+          // Template uses AC_TTCU_* columns; dashboard expects TTCU_*
+          ['goal','attn','glideslope'].forEach(suffix => {
+            const src = `ac_ttcu_${suffix}`;
+            const dst = `ttcu_${suffix}`;
+            if (out[dst] === undefined && out[src] !== undefined) out[dst] = out[src];
+          });
+
+          return out;
+        }).filter(r => String(r.station || '').trim() !== '' && String(r.division || r.div || '').trim() !== '');
+
+        if (!rows.length) throw new Error(`No station rows found in sheet "${sheetName}".`);
+        // --- Parse recruiter metrics (client-side, no backend) ---
+        let recruiterRows = [];
+        const recruiterSheetName = 'Recruiter Month stats';
+        if ((wb.SheetNames || []).includes(recruiterSheetName)) {
+          const rws = wb.Sheets[recruiterSheetName];
+          const rawRecruiters = XLSX.utils.sheet_to_json(rws, { defval: '' });
+
+          recruiterRows = rawRecruiters.map(row => {
+            const out = {};
+            Object.keys(row || {}).forEach(k => { out[normalizeHeader(k)] = row[k]; });
+
+            // Normalize common column names
+            if (!out.name && out.recruiters) out.name = String(out.recruiters).trim();
+            if (!out.station && out.stn) out.station = String(out.stn).trim();
+            if (!out.station && out.station_name) out.station = String(out.station_name).trim();
+            if (out.station) out.station = String(out.station).trim();
+
+            if (!out.division && out.div) out.division = String(out.div).trim();
+            if (out.division) out.division = String(out.division).trim();
+
+            // Force numeric fields
+            out.loss = toNumber(out.loss);
+            out.nco = toNumber(out.nco);
+            out.net = toNumber(out.net);
+
+            return out;
+          }).filter(r => String(r.name || '').trim() !== '' && String(r.station || '').trim() !== '');
+        }
+
+
+const newDivisions = buildDivisionsFromRows(rows);
+        const newSummary = computeSummary(newDivisions);
+
+        const datasets = loadAllDatasets();
+        datasets[selectedDateKey] = {
+          divisions: newDivisions,
+          summary: newSummary,
+          recruiters: recruiterRows,
+          records_count: rows.length,
+          recruiters_count: recruiterRows.length,
+          updated_at: new Date().toISOString()
+        };
+        saveAllDatasets(datasets);
+
+        // Always display the newest available dataset after any upload.
+        // This lets you backfill older dates for Trends without switching the dashboard
+        // away from the latest snapshot.
+        try {
+          const keys = Object.keys(datasets).sort(); // YYYY-MM-DD sorts chronologically
+          const newestKey = keys[keys.length - 1] || selectedDateKey;
+          setCurrentDateKey(newestKey);
+        } catch {
+          setCurrentDateKey(selectedDateKey);
+        }
+
+        showToast(`Upload successful for ${selectedDateStr}! ${rows.length} records loaded.`, 'success');
+await loadDashboard();
+
+        try { uploadHistory = await fetchAPI('/uploads-by-date') || {}; } catch {}
+      } catch (e) {
+        showToast('Upload failed: ' + e.message, 'error');
+      }
+    }
+
+    // Calendar
+    function renderUploadCalendar() {
+      renderCalendar('upload-calendar', selectedDate, date => { selectedDate = date; document.getElementById('selected-date').textContent = formatDateDisplay(date); renderUploadCalendar(); });
+      document.getElementById('selected-date').textContent = formatDateDisplay(selectedDate);
+    }
+
+    async function loadCalendarPage() {
+      uploadHistory = await fetchAPI('/uploads-by-date') || {};
+      renderHistoryCalendar();
+    }
+
+    function renderHistoryCalendar() {
+      renderCalendar('history-calendar', calendarDate, date => { calendarDate = date; renderHistoryCalendar(); showUploadsForDate(date); }, Object.keys(uploadHistory));
+      showUploadsForDate(calendarDate);
+    }
+
+    function renderCalendar(containerId, currentDate, onSelect, highlightDates = []) {
+      const container = document.getElementById(containerId);
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startDay = firstDay.getDay();
+      const today = new Date();
+
+      let html = `<div class="calendar-header"><button class="calendar-nav" onclick="changeMonth('${containerId}', -1)">&lt;</button><span style="font-weight: 600;">${firstDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span><button class="calendar-nav" onclick="changeMonth('${containerId}', 1)">&gt;</button></div><div class="calendar-grid">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => `<div class="calendar-day-header">${d}</div>`).join('')}`;
+
+      for (let i = 0; i < startDay; i++) { const d = new Date(year, month, -startDay + i + 1); html += `<div class="calendar-day other-month">${d.getDate()}</div>`; }
+
+      for (let i = 1; i <= lastDay.getDate(); i++) {
+        const date = new Date(year, month, i);
+        const dateStr = formatDate(date);
+        const isToday = date.toDateString() === today.toDateString();
+        const isSelected = date.toDateString() === currentDate.toDateString();
+        const hasUpload = highlightDates.includes(dateStr);
+        html += `<div class="calendar-day${isToday ? ' today' : ''}${isSelected ? ' selected' : ''}${hasUpload ? ' has-upload' : ''}" onclick="selectCalendarDate('${containerId}', ${year}, ${month}, ${i})">${i}</div>`;
+      }
+
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    function changeMonth(containerId, delta) {
+      if (containerId === 'upload-calendar') { selectedDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + delta, 1); renderUploadCalendar(); }
+      else { calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + delta, 1); renderHistoryCalendar(); }
+    }
+
+    function selectCalendarDate(containerId, year, month, day) {
+      const date = new Date(year, month, day);
+      if (containerId === 'upload-calendar') { selectedDate = date; renderUploadCalendar(); }
+      else { calendarDate = date; renderHistoryCalendar(); }
+    }
+
+    function showUploadsForDate(date) {
+      const dateStr = formatDate(date);
+      const uploads = uploadHistory[dateStr] || [];
+      document.getElementById('uploads-title').textContent = `Uploads for ${formatDateDisplay(date)}`;
+      if (uploads.length === 0) {
+        document.getElementById('uploads-list').innerHTML = `<div style="text-align: center; padding: 2rem; color: var(--text-muted);"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="margin: 0 auto 1rem; display: block;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><p>No uploads for this date</p></div>`;
+      } else {
+        document.getElementById('uploads-list').innerHTML = uploads.map(u => `<div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem; background: rgba(15,23,42,0.5); border-radius: 4px; margin-bottom: 0.75rem;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--success);"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg><div><p style="font-weight: 500;">${u.filename}</p><p style="font-size: 0.75rem; color: var(--text-muted);">${u.records_count} records</p></div></div>`).join('');
+      }
+    }
+
+    function formatDate(date) { return date.toISOString().split('T')[0]; }
+    function formatDateDisplay(date) { return date.toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' }); }
+    function showToast(message, type = '') { const toast = document.getElementById('toast'); toast.textContent = message; toast.className = `toast ${type} show`; setTimeout(() => toast.classList.remove('show'), 3000); }
+
+    document.getElementById('station-modal').addEventListener('click', e => { if (e.target.id === 'station-modal') closeModal(); });
+    document.getElementById('clear-confirm-modal').addEventListener('click', e => { if (e.target.id === 'clear-confirm-modal') hideClearConfirm(); });
+
+    // Clear Data Functions
+    function showClearConfirm() {
+      document.getElementById('clear-confirm-modal').classList.add('open');
+    }
+
+    function hideClearConfirm() {
+      document.getElementById('clear-confirm-modal').classList.remove('open');
+    }
+
+    async function clearAllData() {
+      hideClearConfirm();
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_CURRENT_DATE_KEY);
+
+        divisions = [];
+        summary = { divisions_count: 0, stations_count: 0, alnav_percent: 0 };
+        uploadHistory = {};
+        availableDates = [];
+
+        showToast('All local data cleared successfully!', 'success');
+        renderSummaryCards();
+        renderMetricsGrid();
+        renderDivisions();
+
+        try { renderHistoryCalendar(); } catch {}
+        try { renderUploadCalendar(); } catch {}
+      } catch (e) {
+        showToast('Error clearing data: ' + e.message, 'error');
+      }
+    }
+
+    // CO's Corner
+    function initCOCorner() {
+      const zone = document.getElementById('coUploadZone');
+      const input = document.getElementById('coFileInput');
+      const zonePrev = document.getElementById('coUploadZonePrevious');
+      const inputPrev = document.getElementById('coFileInputPrevious');
+      const zoneHist = document.getElementById('coUploadZoneHistorical');
+      const inputHist = document.getElementById('coFileInputHistorical');
+
+      // Current file upload
+      zone.addEventListener('click', () => input.click());
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files[0]) handleCOFile(e.dataTransfer.files[0], 'current'); });
+      input.addEventListener('change', e => { if (e.target.files[0]) handleCOFile(e.target.files[0], 'current'); });
+
+      // Previous file upload
+      zonePrev.addEventListener('click', () => inputPrev.click());
+      zonePrev.addEventListener('dragover', e => { e.preventDefault(); zonePrev.classList.add('dragover'); });
+      zonePrev.addEventListener('dragleave', () => zonePrev.classList.remove('dragover'));
+      zonePrev.addEventListener('drop', e => { e.preventDefault(); zonePrev.classList.remove('dragover'); if (e.dataTransfer.files[0]) handleCOFile(e.dataTransfer.files[0], 'previous'); });
+      inputPrev.addEventListener('change', e => { if (e.target.files[0]) handleCOFile(e.target.files[0], 'previous'); });
+
+      // Historical files upload
+      zoneHist.addEventListener('click', () => inputHist.click());
+      zoneHist.addEventListener('dragover', e => { e.preventDefault(); zoneHist.classList.add('dragover'); });
+      zoneHist.addEventListener('dragleave', () => zoneHist.classList.remove('dragover'));
+      zoneHist.addEventListener('drop', e => { 
+        e.preventDefault(); 
+        zoneHist.classList.remove('dragover'); 
+        if (e.dataTransfer.files.length > 0) handleCOHistoricalFiles(e.dataTransfer.files); 
+      });
+      inputHist.addEventListener('change', e => { 
+        if (e.target.files.length > 0) handleCOHistoricalFiles(e.target.files); 
+      });
+
+      document.getElementById('coGenerateBtn').addEventListener('click', generateCOReport);
+      document.getElementById('coDownloadBtn').addEventListener('click', downloadCOPng);
+      document.getElementById('coDownloadPdfBtn').addEventListener('click', downloadCOPdf);
+      
+      // Export functionality
+      const exportBtn = document.getElementById('coExportDataBtn');
+      if (exportBtn) exportBtn.addEventListener('click', showCOExport);
+      
+      const copyBtn = document.getElementById('coCopyDataBtn');
+      if (copyBtn) copyBtn.addEventListener('click', copyCOExport);
+      
+      const processHistBtn = document.getElementById('coProcessHistoricalBtn');
+      if (processHistBtn) processHistBtn.addEventListener('click', processHistoricalFiles);
+    }
+
+    // Store CO Corner data
+    let coCurrentFile = null;
+    let coPreviousFile = null;
+    let coHistoricalFiles = [];
+    let coCurrentData = null;
+    let coPreviousData = null;
+    let coHistoricalData = [];
+    let coStationClickData = [];
+
+    function handleCOFile(file, type) {
+      if (type === 'current') {
+        coCurrentFile = file;
+        document.getElementById('coFileName').textContent = `📄 ${file.name}`;
+        document.getElementById('coFileName').style.display = 'block';
+        document.getElementById('coGenerateBtn').disabled = false;
+      } else {
+        coPreviousFile = file;
+        document.getElementById('coFileNamePrevious').textContent = `📄 ${file.name}`;
+        document.getElementById('coFileNamePrevious').style.display = 'block';
+      }
+    }
+
+    function handleCOHistoricalFiles(files) {
+      coHistoricalFiles = Array.from(files).sort((a, b) => {
+        // Sort by number prefix if present
+        const numA = parseInt(a.name.match(/^\d+/) || [999]);
+        const numB = parseInt(b.name.match(/^\d+/) || [999]);
+        return numA - numB;
+      });
+      
+      const listEl = document.getElementById('coHistoricalFilesList');
+      const processBtn = document.getElementById('coProcessHistoricalBtn');
+      
+      listEl.style.display = 'block';
+      processBtn.style.display = 'block';
+      
+      listEl.innerHTML = `
+        <strong style="color: var(--primary);">📁 ${coHistoricalFiles.length} Historical Files Selected:</strong>
+        <ol style="margin-top: 0.5rem; padding-left: 1.5rem; color: var(--text-secondary);">
+          ${coHistoricalFiles.map(f => `<li style="margin: 0.25rem 0;">${f.name}</li>`).join('')}
+        </ol>
+      `;
+    }
+
+    async function processHistoricalFiles() {
+      const statusEl = document.getElementById('coHistoricalProcessStatus');
+      statusEl.style.display = 'block';
+      statusEl.textContent = '⏳ Processing historical files...';
+      
+      coHistoricalData = [];
+      try {
+        for (let i = 0; i < coHistoricalFiles.length; i++) {
+          statusEl.textContent = `⏳ Processing file ${i + 1} of ${coHistoricalFiles.length}...`;
+          const data = await readExcelFile(coHistoricalFiles[i]);
+          coHistoricalData.push({
+            filename: coHistoricalFiles[i].name,
+            data: data,
+            weekIndex: i
+          });
+        }
+        statusEl.innerHTML = `✅ <strong>Successfully processed ${coHistoricalData.length} historical weeks!</strong> Trends will be shown in station modals.`;
+      } catch (e) {
+        statusEl.innerHTML = `❌ Error processing files: ${e.message}`;
+      }
+    }
+
+    async function generateCOReport() {
+      const status = document.getElementById('coStatusMessage');
+      status.textContent = '⏳ Processing files...';
+
+      try {
+        coCurrentData = await readExcelFile(coCurrentFile);
+        
+        if (coPreviousFile) {
+          coPreviousData = await readExcelFile(coPreviousFile);
+        }
+        
+        const reportDate = document.getElementById('coReportDate').value || formatDateNavy(new Date());
+        
+        renderCOReport(coCurrentData, coPreviousData, reportDate);
+        
+        document.getElementById('coReportOutput').style.display = 'block';
+        status.textContent = '✅ Report generated successfully! Click on any station card for details.';
+      } catch (e) {
+        status.textContent = `❌ Error: ${e.message}`;
+        console.error(e);
+      }
+    }
+
+    function readExcelFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const workbook = XLSX.read(e.target.result, { type: 'array' });
+            const sheetName = workbook.SheetNames.find(n => n.includes('Annual Goals') || n.includes('Attn'));
+            if (!sheetName) throw new Error('Could not find "Annual Goals & Attn" sheet');
+            const sheet = workbook.Sheets[sheetName];
+            const data = XLSX.utils.sheet_to_json(sheet);
+            resolve(data);
+          } catch (err) { reject(err); }
+        };
+        reader.onerror = () => reject(new Error('Failed to read file'));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function calculateProductionDays(startDate, daysToAdd) {
+      const date = new Date(startDate);
+      let addedDays = 0;
+      while (addedDays < daysToAdd) {
+        date.setDate(date.getDate() + 1);
+        if (date.getDay() !== 0 && date.getDay() !== 6) {
+          addedDays++;
+        }
+      }
+      return date;
+    }
+
+    function parseDateNavy(dateStr) {
+      // Parse date string like "09DEC25" to Date object
+      const months = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+      const day = parseInt(dateStr.substring(0, 2));
+      const monthStr = dateStr.substring(2, 5).toUpperCase();
+      const year = 2000 + parseInt(dateStr.substring(5, 7));
+      return new Date(year, months[monthStr], day);
+    }
+
+    function formatDateNavy(date) {
+      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+      const day = String(date.getDate()).padStart(2, '0');
+      const month = months[date.getMonth()];
+      const year = String(date.getFullYear()).slice(-2);
+      return `${day}${month}${year}`;
+    }
+
+    // Normalize glideslope value - Excel might store as decimal (1.1) or percentage (110)
+    function normalizeGlideslope(value) {
+      if (value === null || value === undefined) return 0;
+      const num = parseFloat(value);
+      // If value is less than 10, assume it's a decimal (e.g., 1.1 = 110%)
+      // Otherwise assume it's already a percentage (e.g., 110)
+      return num < 10 ? num * 100 : num;
+    }
+
+    function getTierInfo(glideslope) {
+      // Ensure glideslope is normalized
+      const normalizedGlideslope = glideslope < 10 ? glideslope * 100 : glideslope;
+      if (normalizedGlideslope >= 140) return { name: 'zeus', label: '⚡ Zeus', color: '#FFD700', textColor: '#000' };
+      if (normalizedGlideslope >= 120) return { name: 'poseidon', label: '🔱 Poseidon', color: '#3B82F6', textColor: '#fff' };
+      if (normalizedGlideslope >= 100) return { name: 'triton', label: '🐚 Triton', color: '#10B981', textColor: '#fff' };
+      return { name: 'none', label: '📍 Below Goal', color: '#64748B', textColor: '#fff' };
+    }
+
+    function renderCOReport(currentData, previousData, reportDate) {
+      const canvas = document.getElementById('coReportCanvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Set canvas size for high quality
+      canvas.width = 1600;
+      canvas.height = 2200;
+
+      // Background gradient
+      const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      gradient.addColorStop(0, '#0f172a');
+      gradient.addColorStop(1, '#1e293b');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Process stations
+      const stations = currentData.filter(row => row['DIVISION'] && row['STATIONS']);
+      const sortedStations = stations.sort((a, b) => normalizeGlideslope(b['ALNAV GLIDESLOPE %']) - normalizeGlideslope(a['ALNAV GLIDESLOPE %']));
+
+      // Store click data for modal
+      coStationClickData = [];
+
+      // Parse report date for projections
+      let baseDate;
+      try { baseDate = parseDateNavy(reportDate); } 
+      catch { baseDate = new Date(); }
+      
+      const projection5Day = formatDateNavy(calculateProductionDays(baseDate, 5));
+      const projection10Day = formatDateNavy(calculateProductionDays(baseDate, 10));
+
+      // Header with Navy branding
+      ctx.fillStyle = '#003087';
+      ctx.fillRect(0, 0, canvas.width, 120);
+      
+      // Header text
+      ctx.fillStyle = '#FFD700';
+      ctx.font = 'bold 42px Chivo, sans-serif';
+      ctx.fillText(`NRS INCENTIVE REPORT - ${reportDate}`, 50, 75);
+      
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '18px Manrope, sans-serif';
+      ctx.fillText(`Projections: +5 Prod Days: ${projection5Day} | +10 Prod Days: ${projection10Day}`, 50, 105);
+
+      let y = 160;
+
+      // Tier categories (Triton: 100-120%, Poseidon: 120-140%, Zeus: 140%+)
+      const zeusStations = sortedStations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 140);
+      const poseidonStations = sortedStations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 120 && normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 140);
+      const tritonStations = sortedStations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 100 && normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 120);
+      const belowGoalStations = sortedStations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 100);
+
+      // Zeus Section
+      if (zeusStations.length > 0) {
+        y = renderTierSection(ctx, '⚡ ZEUS TIER (140%+)', zeusStations, y, '#FFD700', currentData, previousData);
+      }
+
+      // Poseidon Section
+      if (poseidonStations.length > 0) {
+        y = renderTierSection(ctx, '🔱 POSEIDON TIER (120-140%)', poseidonStations, y, '#3B82F6', currentData, previousData);
+      }
+
+      // Triton Section
+      if (tritonStations.length > 0) {
+        y = renderTierSection(ctx, '🐚 TRITON TIER (100-120%)', tritonStations, y, '#10B981', currentData, previousData);
+      }
+
+      // Below Goal Section
+      if (belowGoalStations.length > 0) {
+        y = renderTierSection(ctx, '⚠️ BELOW GOAL (<100%)', belowGoalStations, y, '#F43F5E', currentData, previousData);
+      }
+
+      // Weekly Warriors (if previous data available)
+      if (previousData && previousData.length > 0) {
+        y = renderWeeklyWarriors(ctx, currentData, previousData, y);
+      }
+
+      // Command Summary
+      y = renderCommandSummary(ctx, stations, y);
+
+      // Resize canvas to actual content
+      const finalHeight = Math.min(y + 50, 3000);
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = canvas.width;
+      tempCanvas.height = finalHeight;
+      tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.height = finalHeight;
+      ctx.drawImage(tempCanvas, 0, 0);
+
+      // Add click handler for station details
+      canvas.onclick = handleCanvasClick;
+    }
+
+    function renderTierSection(ctx, title, stations, startY, color, currentData, previousData) {
+      let y = startY;
+      
+      // Section header
+      ctx.fillStyle = color;
+      ctx.font = 'bold 28px Chivo, sans-serif';
+      ctx.fillText(title, 50, y);
+      y += 15;
+      
+      // Underline
+      ctx.fillRect(50, y, 400, 3);
+      y += 30;
+
+      // Render stations in cards
+      const cardWidth = 360;
+      const cardHeight = 100;
+      const cardsPerRow = 4;
+      
+      stations.forEach((station, i) => {
+        const row = Math.floor(i / cardsPerRow);
+        const col = i % cardsPerRow;
+        const x = 50 + col * (cardWidth + 20);
+        const cardY = y + row * (cardHeight + 15);
+
+        const glideslope = normalizeGlideslope(station['ALNAV GLIDESLOPE %']);
+        const tierInfo = getTierInfo(glideslope);
+
+        // Card background
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(x, cardY, cardWidth, cardHeight, 8);
+        ctx.fill();
+
+        // Tier indicator bar
+        ctx.fillStyle = tierInfo.color;
+        ctx.fillRect(x, cardY, 6, cardHeight);
+
+        // Station name
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = 'bold 16px Manrope, sans-serif';
+        const stationName = station['STATIONS'] || 'Unknown';
+        ctx.fillText(stationName.length > 25 ? stationName.substring(0, 25) + '...' : stationName, x + 15, cardY + 25);
+
+        // Division
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '13px Manrope, sans-serif';
+        ctx.fillText(station['DIVISION'] || '', x + 15, cardY + 45);
+
+        // Glideslope %
+        ctx.fillStyle = tierInfo.color;
+        ctx.font = 'bold 24px JetBrains Mono, monospace';
+        ctx.fillText(`${glideslope.toFixed(1)}%`, x + 250, cardY + 35);
+
+        // ALNAV stats
+        ctx.fillStyle = '#64748B';
+        ctx.font = '12px JetBrains Mono, monospace';
+        ctx.fillText(`ALNAV: ${station['ALNAV ATTN'] || 0}/${station['ALNAV GOAL'] || 0}`, x + 15, cardY + 70);
+
+        // Weekly change if previous data exists
+        if (previousData) {
+          const prevStation = previousData.find(p => p['STATIONS'] === station['STATIONS']);
+          if (prevStation) {
+            const prevGlideslope = normalizeGlideslope(prevStation['ALNAV GLIDESLOPE %']);
+            const change = glideslope - prevGlideslope;
+            ctx.fillStyle = change >= 0 ? '#10B981' : '#F43F5E';
+            ctx.font = 'bold 12px JetBrains Mono, monospace';
+            ctx.fillText(`${change >= 0 ? '+' : ''}${change.toFixed(1)}%`, x + 250, cardY + 60);
+          }
+        }
+
+        // Store click area for modal
+        coStationClickData.push({
+          x, y: cardY, width: cardWidth, height: cardHeight,
+          station: station,
+          previousStation: previousData ? previousData.find(p => p['STATIONS'] === station['STATIONS']) : null
+        });
+      });
+
+      // Calculate height for this section
+      const rows = Math.ceil(stations.length / cardsPerRow);
+      return y + rows * (cardHeight + 15) + 40;
+    }
+
+    function renderWeeklyWarriors(ctx, currentData, previousData, startY) {
+      let y = startY;
+
+      // Calculate improvements
+      const improvements = currentData.filter(s => s['DIVISION'] && s['STATIONS']).map(station => {
+        const prev = previousData.find(p => p['STATIONS'] === station['STATIONS']);
+        if (!prev) return null;
+        const currentGlideslope = normalizeGlideslope(station['ALNAV GLIDESLOPE %']);
+        const previousGlideslope = normalizeGlideslope(prev['ALNAV GLIDESLOPE %']);
+        return {
+          station: station['STATIONS'],
+          division: station['DIVISION'],
+          currentGlideslope: currentGlideslope,
+          previousGlideslope: previousGlideslope,
+          improvement: currentGlideslope - previousGlideslope
+        };
+      }).filter(s => s && s.improvement > 0).sort((a, b) => b.improvement - a.improvement).slice(0, 5);
+
+      if (improvements.length === 0) return y;
+
+      // Section header
+      ctx.fillStyle = '#A855F7';
+      ctx.font = 'bold 28px Chivo, sans-serif';
+      ctx.fillText('🏆 WEEKLY WARRIORS - TOP IMPROVERS', 50, y);
+      y += 15;
+      ctx.fillRect(50, y, 500, 3);
+      y += 35;
+
+      improvements.forEach((imp, i) => {
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(50, y, 700, 50, 8);
+        ctx.fill();
+
+        // Rank badge
+        const badges = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
+        ctx.font = '24px sans-serif';
+        ctx.fillText(badges[i], 70, y + 35);
+
+        // Station info
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = 'bold 16px Manrope, sans-serif';
+        ctx.fillText(`${imp.station} (${imp.division})`, 110, y + 25);
+
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '13px Manrope, sans-serif';
+        ctx.fillText(`${imp.previousGlideslope.toFixed(1)}% → ${imp.currentGlideslope.toFixed(1)}%`, 110, y + 42);
+
+        // Improvement
+        ctx.fillStyle = '#10B981';
+        ctx.font = 'bold 20px JetBrains Mono, monospace';
+        ctx.fillText(`+${imp.improvement.toFixed(1)}%`, 600, y + 35);
+
+        y += 60;
+      });
+
+      return y + 30;
+    }
+
+    function renderCommandSummary(ctx, stations, startY) {
+      let y = startY;
+
+      // Section header
+      ctx.fillStyle = '#0EA5E9';
+      ctx.font = 'bold 28px Chivo, sans-serif';
+      ctx.fillText('📊 COMMAND SUMMARY', 50, y);
+      y += 15;
+      ctx.fillRect(50, y, 350, 3);
+      y += 35;
+
+      const totalGoal = stations.reduce((sum, s) => sum + (s['ALNAV GOAL'] || 0), 0);
+      const totalAttn = stations.reduce((sum, s) => sum + (s['ALNAV ATTN'] || 0), 0);
+      const avgGlideslope = stations.reduce((sum, s) => sum + normalizeGlideslope(s['ALNAV GLIDESLOPE %']), 0) / stations.length;
+      
+      const zeusCount = stations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 140).length;
+      const poseidonCount = stations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 120 && normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 140).length;
+      const tritonCount = stations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) >= 100 && normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 120).length;
+      const belowCount = stations.filter(s => normalizeGlideslope(s['ALNAV GLIDESLOPE %']) < 100).length;
+
+      // Summary cards
+      const summaryData = [
+        { label: 'Total Stations', value: stations.length, color: '#0EA5E9' },
+        { label: 'Total ALNAV', value: `${totalAttn}/${totalGoal}`, color: '#F8FAFC' },
+        { label: 'Avg Glideslope', value: `${avgGlideslope.toFixed(1)}%`, color: avgGlideslope >= 100 ? '#10B981' : '#F59E0B' },
+        { label: '⚡ Zeus', value: zeusCount, color: '#FFD700' },
+        { label: '🔱 Poseidon', value: poseidonCount, color: '#3B82F6' },
+        { label: '🐚 Triton', value: tritonCount, color: '#10B981' },
+        { label: '⚠️ Below Goal', value: belowCount, color: '#F43F5E' }
+      ];
+
+      summaryData.forEach((item, i) => {
+        const x = 50 + (i % 4) * 200;
+        const cardY = y + Math.floor(i / 4) * 80;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.roundRect(x, cardY, 180, 65, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '13px Manrope, sans-serif';
+        ctx.fillText(item.label, x + 15, cardY + 25);
+
+        ctx.fillStyle = item.color;
+        ctx.font = 'bold 24px JetBrains Mono, monospace';
+        ctx.fillText(String(item.value), x + 15, cardY + 52);
+      });
+
+      return y + Math.ceil(summaryData.length / 4) * 80 + 50;
+    }
+
+    function handleCanvasClick(e) {
+      const canvas = e.target;
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const clickX = (e.clientX - rect.left) * scaleX;
+      const clickY = (e.clientY - rect.top) * scaleY;
+
+      const clickedStation = coStationClickData.find(s => 
+        clickX >= s.x && clickX <= s.x + s.width &&
+        clickY >= s.y && clickY <= s.y + s.height
+      );
+
+      if (clickedStation) {
+        showCOStationModal(clickedStation.station, clickedStation.previousStation);
+      }
+    }
+
+    function showCOStationModal(station, previousStation) {
+      const modal = document.getElementById('co-station-modal');
+      const titleEl = document.getElementById('co-modal-title');
+      const badgesEl = document.getElementById('co-modal-badges');
+      const bodyEl = document.getElementById('co-modal-body');
+
+      const glideslope = normalizeGlideslope(station['ALNAV GLIDESLOPE %']);
+      const tierInfo = getTierInfo(glideslope);
+
+      titleEl.textContent = `${station['STATIONS']} - ${station['DIVISION']}`;
+      
+      // Badges
+      let badgeHtml = `<span style="display: inline-block; padding: 4px 12px; border-radius: 20px; background: ${tierInfo.color}; color: ${tierInfo.textColor}; font-weight: 600; font-size: 14px; margin-right: 8px;">${tierInfo.label}</span>`;
+      if (previousStation) {
+        const prevGlideslope = normalizeGlideslope(previousStation['ALNAV GLIDESLOPE %']);
+        const change = glideslope - prevGlideslope;
+        const changeColor = change >= 0 ? '#10B981' : '#F43F5E';
+        badgeHtml += `<span style="display: inline-block; padding: 4px 12px; border-radius: 20px; background: ${changeColor}; color: white; font-weight: 600; font-size: 14px;">Week Δ: ${change >= 0 ? '+' : ''}${change.toFixed(1)}%</span>`;
+      }
+      badgesEl.innerHTML = badgeHtml;
+
+      // Body content
+      let bodyHtml = `
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem;">
+          <div style="background: var(--bg-paper); padding: 1rem; border-radius: 8px; text-align: center;">
+            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">ALNAV GLIDESLOPE</div>
+            <div style="color: ${tierInfo.color}; font-size: 28px; font-weight: 700;">${glideslope.toFixed(1)}%</div>
+          </div>
+          <div style="background: var(--bg-paper); padding: 1rem; border-radius: 8px; text-align: center;">
+            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">ALNAV ATTAINMENT</div>
+            <div style="color: var(--text-primary); font-size: 28px; font-weight: 700;">${station['ALNAV ATTN'] || 0} / ${station['ALNAV GOAL'] || 0}</div>
+          </div>
+          <div style="background: var(--bg-paper); padding: 1rem; border-radius: 8px; text-align: center;">
+            <div style="color: var(--text-muted); font-size: 12px; margin-bottom: 4px;">PROGRESS</div>
+            <div style="color: var(--text-primary); font-size: 28px; font-weight: 700;">${((station['ALNAV ATTN'] || 0) / (station['ALNAV GOAL'] || 1) * 100).toFixed(1)}%</div>
+          </div>
+        </div>
+      `;
+
+      // Metrics breakdown
+      bodyHtml += `
+        <h4 style="color: var(--primary); margin-bottom: 1rem; font-size: 16px;">📊 Metrics Breakdown</h4>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; margin-bottom: 1.5rem;">
+      `;
+
+      const metricsToShow = [
+        { key: 'DEP GOAL', attn: 'DEP ATTN', label: 'DEP' },
+        { key: 'PACT GOAL', attn: 'PACT ATTN', label: 'PACT' },
+        { key: 'GRAD GOAL', attn: 'GRAD ATTN', label: 'GRAD' },
+        { key: 'ATT GOAL', attn: 'ATT ATTN', label: 'ATT' },
+        { key: 'PDEF GOAL', attn: 'PDEF ATTN', label: 'PDEF' },
+        { key: 'CA GOAL', attn: 'CA ATTN', label: 'CA' },
+        { key: 'CG GOAL', attn: 'CG ATTN', label: 'CG' },
+        { key: 'CR GOAL', attn: 'CR ATTN', label: 'CR' }
+      ];
+
+      metricsToShow.forEach(m => {
+        const goal = station[m.key] || 0;
+        const attn = station[m.attn] || 0;
+        const pct = goal > 0 ? (attn / goal * 100) : 0;
+        const pctColor = pct >= 100 ? '#10B981' : pct >= 80 ? '#F59E0B' : '#F43F5E';
+        
+        bodyHtml += `
+          <div style="background: var(--bg-paper); padding: 0.75rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: var(--text-secondary); font-weight: 600;">${m.label}</span>
+            <span style="color: var(--text-primary);">${attn}/${goal}</span>
+            <span style="color: ${pctColor}; font-weight: 600;">${pct.toFixed(0)}%</span>
+          </div>
+        `;
+      });
+
+      bodyHtml += '</div>';
+
+      // Historical trend if available
+      if (coHistoricalData.length > 1) {
+        bodyHtml += `
+          <h4 style="color: var(--primary); margin-bottom: 1rem; font-size: 16px;">📈 Historical Trend</h4>
+          <canvas id="co-modal-trend-chart" style="max-height: 200px;"></canvas>
+        `;
+      }
+
+      bodyEl.innerHTML = bodyHtml;
+      modal.style.display = 'flex';
+
+      // Render trend chart if historical data exists
+      if (coHistoricalData.length > 1) {
+        setTimeout(() => {
+          const trendData = coHistoricalData.map((week, i) => {
+            const s = week.data.find(d => d['STATIONS'] === station['STATIONS']);
+            return { week: `Week ${i + 1}`, value: s ? (s['ALNAV GLIDESLOPE %'] || 0) : null };
+          }).filter(d => d.value !== null);
+
+          new Chart(document.getElementById('co-modal-trend-chart'), {
+            type: 'line',
+            data: {
+              labels: trendData.map(d => d.week),
+              datasets: [{
+                label: 'Glideslope %',
+                data: trendData.map(d => d.value),
+                borderColor: tierInfo.color,
+                backgroundColor: tierInfo.color + '33',
+                fill: true,
+                tension: 0.4
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: { legend: { display: false } },
+              scales: {
+                y: { 
+                  min: 0, 
+                  ticks: { color: '#94A3B8' },
+                  grid: { color: '#1e293b' }
+                },
+                x: { 
+                  ticks: { color: '#94A3B8' },
+                  grid: { color: '#1e293b' }
+                }
+              }
+            }
+          });
+        }, 100);
+      }
+    }
+
+    function closeCOStationModal() {
+      document.getElementById('co-station-modal').style.display = 'none';
+    }
+
+    function downloadCOPng() {
+      const canvas = document.getElementById('coReportCanvas');
+      const link = document.createElement('a');
+      link.download = `NRS_Report_${document.getElementById('coReportDate').value || 'report'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function downloadCOPdf() {
+      // Simple PDF download using canvas
+      const canvas = document.getElementById('coReportCanvas');
+      const imgData = canvas.toDataURL('image/png');
+      
+      // Create a simple HTML page with the image for printing
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(`
+        <html>
+        <head><title>NRS Report - ${document.getElementById('coReportDate').value || 'Report'}</title></head>
+        <body style="margin: 0; display: flex; justify-content: center;">
+          <img src="${imgData}" style="max-width: 100%; height: auto;">
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.print();
+    }
+
+    function showCOExport() {
+      const exportSection = document.getElementById('coExportSection');
+      const textArea = document.getElementById('coExportDataText');
+      
+      if (!coCurrentData) {
+        alert('Please generate a report first!');
+        return;
+      }
+
+      const exportData = {
+        reportDate: document.getElementById('coReportDate').value,
+        generatedAt: new Date().toISOString(),
+        summary: {
+          totalStations: coCurrentData.filter(s => s['DIVISION'] && s['STATIONS']).length,
+          avgGlideslope: (coCurrentData.filter(s => s['DIVISION'] && s['STATIONS']).reduce((sum, s) => sum + normalizeGlideslope(s['ALNAV GLIDESLOPE %']), 0) / coCurrentData.filter(s => s['DIVISION'] && s['STATIONS']).length).toFixed(2)
+        },
+        stations: coCurrentData.filter(s => s['DIVISION'] && s['STATIONS']).map(s => ({
+          station: s['STATIONS'],
+          division: s['DIVISION'],
+          glideslope: normalizeGlideslope(s['ALNAV GLIDESLOPE %']),
+          alnavGoal: s['ALNAV GOAL'] || 0,
+          alnavAttn: s['ALNAV ATTN'] || 0,
+          tier: getTierInfo(normalizeGlideslope(s['ALNAV GLIDESLOPE %'])).name
+        }))
+      };
+
+      textArea.value = JSON.stringify(exportData, null, 2);
+      exportSection.style.display = 'block';
+    }
+
+    function copyCOExport() {
+      const textArea = document.getElementById('coExportDataText');
+      textArea.select();
+      document.execCommand('copy');
+      
+      const statusEl = document.getElementById('coCopyStatus');
+      statusEl.style.display = 'block';
+      setTimeout(() => { statusEl.style.display = 'none'; }, 3000);
+    }
+
+    // ==================== SCOREBOARD ====================
+
+    // Get station size from data (read from Excel file)
+    function getStationSize(station) {
+      // Use size from Excel file, with fallback to 'UNKNOWN'
+      const size = (station.size || '').toUpperCase().trim();
+      if (['MEGA', 'LARGE', 'MEDIUM', 'SMALL'].includes(size)) {
+        return size;
+      }
+      return 'UNKNOWN';
+    }
+
+    // Tier determination based on glideslope
+    function getStationTier(glideslope) {
+      if (glideslope >= 140) return { name: 'zeus', label: '⚡ Zeus', color: 'gold' };
+      if (glideslope >= 120) return { name: 'poseidon', label: '🔱 Poseidon', color: 'silver' };
+      if (glideslope >= 100) return { name: 'triton', label: '🐚 Triton', color: 'bronze' };
+      return { name: 'none', label: '—', color: 'none' };
+    }
+
+    function loadScoreboard() {
+      // Populate division filter
+      const divSelect = document.getElementById('scoreboard-division-filter');
+      divSelect.innerHTML = '<option value="all">All Divisions</option>' + 
+        divisions.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+      
+      // Setup sortable headers
+      document.querySelectorAll('#scoreboard-table th.sortable-header').forEach(th => {
+        th.addEventListener('click', () => {
+          const column = th.dataset.sort;
+          if (scoreboardSort.column === column) {
+            scoreboardSort.direction = scoreboardSort.direction === 'asc' ? 'desc' : 'asc';
+          } else {
+            scoreboardSort.column = column;
+            scoreboardSort.direction = column === 'station' || column === 'division' ? 'asc' : 'desc';
+          }
+          renderScoreboard();
+        });
+      });
+      
+      // Initialize ticker
+      initScoreboardTicker();
+      
+      renderScoreboard();
+    }
+
+    function renderScoreboard() {
+      const divFilter = document.getElementById('scoreboard-division-filter').value;
+      const sizeFilter = document.getElementById('scoreboard-size-filter').value;
+      const tierFilter = document.getElementById('scoreboard-tier-filter').value;
+
+      // Flatten all stations
+      let stations = [];
+      divisions.forEach(d => {
+        d.stations.forEach(st => {
+          const size = getStationSize(st);
+          const glideslope = st.alnav_glideslope || 0;
+          const tier = getStationTier(glideslope);
+          
+          stations.push({
+            ...st,
+            division: d.name,
+            size: size,
+            tier: tier,
+            alnav_glideslope: glideslope
+          });
+        });
+      });
+
+      // Apply filters
+      if (divFilter !== 'all') stations = stations.filter(s => s.division === divFilter);
+      if (sizeFilter !== 'all') stations = stations.filter(s => s.size === sizeFilter);
+      if (tierFilter !== 'all') stations = stations.filter(s => s.tier.name === tierFilter);
+
+      // Sort
+      stations.sort((a, b) => {
+        let aVal = a[scoreboardSort.column];
+        let bVal = b[scoreboardSort.column];
+        
+        // Handle special cases
+        if (scoreboardSort.column === 'tier') {
+          const tierOrder = { zeus: 4, poseidon: 3, triton: 2, none: 1 };
+          aVal = tierOrder[a.tier.name];
+          bVal = tierOrder[b.tier.name];
+        } else if (scoreboardSort.column === 'size') {
+          const sizeOrder = { MEGA: 4, LARGE: 3, MEDIUM: 2, SMALL: 1 };
+          aVal = sizeOrder[a.size];
+          bVal = sizeOrder[b.size];
+        } else if (scoreboardSort.column === 'rank') {
+          aVal = a.alnav_glideslope;
+          bVal = b.alnav_glideslope;
+        }
+        
+        if (typeof aVal === 'string') {
+          return scoreboardSort.direction === 'asc' ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        }
+        return scoreboardSort.direction === 'asc' ? aVal - bVal : bVal - aVal;
+      });
+
+      // Update header sort indicators
+      document.querySelectorAll('#scoreboard-table th').forEach(th => {
+        th.classList.remove('sorted-asc', 'sorted-desc');
+        if (th.dataset.sort === scoreboardSort.column) {
+          th.classList.add(scoreboardSort.direction === 'asc' ? 'sorted-asc' : 'sorted-desc');
+        }
+      });
+
+      // Render table
+      const tbody = document.getElementById('scoreboard-body');
+      tbody.innerHTML = stations.map((st, idx) => `
+        <tr onclick="event.stopPropagation(); openStationModal('${st.division}', '${st.station}')" style="cursor: pointer;">
+          <td style="font-weight: 600; color: var(--text-muted);">${idx + 1}</td>
+          <td style="font-weight: 600; color: var(--text-primary);">${st.station}</td>
+          <td>${st.division}</td>
+          <td><span class="size-badge size-${st.size.toLowerCase()}">${st.size}</span></td>
+          <td><span class="tier-badge tier-${st.tier.name}">${st.tier.label}</span></td>
+          <td class="font-mono ${st.alnav_glideslope >= 100 ? 'glideslope-positive' : 'glideslope-negative'}" style="font-weight: 600;">${st.alnav_glideslope.toFixed(1)}%</td>
+          <td class="font-mono">${st.alnav_attn || 0}</td>
+          <td class="font-mono">${st.ac_attn || 0}</td>
+          <td class="font-mono">${st.rc_attn || 0}</td>
+          <td class="font-mono">${st.nat_attn || 0}</td>
+          <td class="font-mono">${st.tar_attn || 0}</td>
+          <td class="font-mono">${st.nuke_attn || 0}</td>
+          <td class="font-mono">${st.nso_attn || 0}</td>
+          <td class="font-mono">${st.nns_attn || 0}</td>
+          <td class="font-mono">${st.ttcu_attn || 0}</td>
+          <td class="font-mono">${st.pri_rate_attn || 0}</td>
+        </tr>
+      `).join('');
+
+      // Render summary
+      const zeusCount = stations.filter(s => s.tier.name === 'zeus').length;
+      const poseidonCount = stations.filter(s => s.tier.name === 'poseidon').length;
+      const tritonCount = stations.filter(s => s.tier.name === 'triton').length;
+      const belowCount = stations.filter(s => s.tier.name === 'none').length;
+
+      // Calculate division glideslope averages (use all stations, not filtered)
+      const allStationsForDivisions = divisions.flatMap(div => 
+        div.stations.map(station => ({
+          ...station,
+          division: div.name,
+          glideslope: station.alnav_glideslope || 0
+        }))
+      );
+      const divisionGlideslopes = divisions.map(d => {
+        const divStations = allStationsForDivisions.filter(s => s.division === d.name);
+        const avgGlideslope = divStations.length > 0 
+          ? divStations.reduce((sum, s) => sum + s.glideslope, 0) / divStations.length 
+          : 0;
+        return { name: d.name, avgGlideslope };
+      });
+      const divisionsAboveGoal = divisionGlideslopes.filter(d => d.avgGlideslope >= 100).length;
+      const divisionsBelowGoal = divisionGlideslopes.filter(d => d.avgGlideslope < 100).length;
+
+      document.getElementById('scoreboard-summary').innerHTML = `
+        <div style="display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center;">
+          <div style="text-align: center;">
+            <span class="tier-badge tier-zeus" style="font-size: 0.9rem;">⚡ Zeus</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">${zeusCount}</p>
+          </div>
+          <div style="text-align: center;">
+            <span class="tier-badge tier-poseidon" style="font-size: 0.9rem;">🔱 Poseidon</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">${poseidonCount}</p>
+          </div>
+          <div style="text-align: center;">
+            <span class="tier-badge tier-triton" style="font-size: 0.9rem;">🐚 Triton</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">${tritonCount}</p>
+          </div>
+          <div style="text-align: center;">
+            <span class="tier-badge tier-none" style="font-size: 0.9rem;">Below 100%</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem;">${belowCount}</p>
+          </div>
+          <div style="text-align: center; border-left: 1px solid var(--border-subtle); padding-left: 2rem;">
+            <span style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Total Stations</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--primary);">${stations.length}</p>
+          </div>
+          <div style="text-align: center; border-left: 1px solid var(--border-subtle); padding-left: 2rem;">
+            <span style="font-size: 0.75rem; color: var(--success); text-transform: uppercase;">Divisions Above Goal</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--success);">${divisionsAboveGoal}</p>
+          </div>
+          <div style="text-align: center;">
+            <span style="font-size: 0.75rem; color: var(--danger); text-transform: uppercase;">Divisions Below Goal</span>
+            <p class="font-mono" style="font-size: 1.5rem; font-weight: 700; margin-top: 0.5rem; color: var(--danger);">${divisionsBelowGoal}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==================== TICKER FUNCTIONALITY ====================
+
+    // Initialize Scoreboard Ticker dropdowns
+    async function initScoreboardTicker() {
+      // Get available dates from API
+      const dates = await fetchAPI('/available-dates');
+      if (!dates || dates.length === 0) return;
+
+      const startSelect = document.getElementById('ticker-start-date');
+      const endSelect = document.getElementById('ticker-end-date');
+      const stationSelect = document.getElementById('ticker-station');
+
+      // Populate date dropdowns
+      const sortedDates = dates.sort();
+      startSelect.innerHTML = '<option value="">Select Start Date</option>' + 
+        sortedDates.map(d => `<option value="${d}">${formatISODate(d, { month: 'short', day: 'numeric', year: 'numeric' })}</option>`).join('');
+      endSelect.innerHTML = '<option value="">Select End Date</option>' + 
+        sortedDates.map(d => `<option value="${d}">${formatISODate(d, { month: 'short', day: 'numeric', year: 'numeric' })}</option>`).join('');
+
+      // Populate station dropdown from current divisions
+      const allStations = [];
+      divisions.forEach(d => d.stations.forEach(st => {
+        allStations.push({ name: st.station, division: d.name });
+      }));
+      allStations.sort((a, b) => a.name.localeCompare(b.name));
+      stationSelect.innerHTML = '<option value="">Select Station</option>' + 
+        allStations.map(s => `<option value="${s.name}|${s.division}">${s.name} (${s.division})</option>`).join('');
+    }
+
+    // Update Scoreboard Ticker display
+    async function updateScoreboardTicker() {
+      const startDate = document.getElementById('ticker-start-date').value;
+      const endDate = document.getElementById('ticker-end-date').value;
+      const stationVal = document.getElementById('ticker-station').value;
+      const display = document.getElementById('scoreboard-ticker-display');
+
+      if (!startDate || !endDate || !stationVal) {
+        display.style.display = 'none';
+        return;
+      }
+
+      const [stationName, divisionName] = stationVal.split('|');
+
+      try {
+        // Fetch station-specific historical data using the new endpoint
+        const history = await fetchAPI(`/station-history?station=${encodeURIComponent(stationName)}&division=${encodeURIComponent(divisionName)}&start_date=${startDate}&end_date=${endDate}`);
+
+        if (!history || history.length === 0) {
+          display.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 1rem;">No historical data available for this station in the selected date range.</p>';
+          display.style.display = 'block';
+          return;
+        }
+
+        // Sort by date and get first and last records
+        const sorted = history.sort((a, b) => a.record_date.localeCompare(b.record_date));
+        const startStation = sorted[0];
+        const endStation = sorted[sorted.length - 1];
+
+        // Calculate changes for key metrics
+        const metrics = [
+          { key: 'alnav_glideslope', label: 'ALNAV GLIDE %', isPercent: true },
+          { key: 'alnav_attn', label: 'ALNAV ATTN', isPercent: false },
+          { key: 'ac_attn', label: 'AC ATTN', isPercent: false },
+          { key: 'rc_attn', label: 'RC ATTN', isPercent: false },
+          { key: 'nat_attn', label: 'NAT ATTN', isPercent: false },
+          { key: 'tar_attn', label: 'TAR ATTN', isPercent: false }
+        ];
+
+        let html = `<p style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.75rem; grid-column: 1/-1;">
+          <strong>${stationName}</strong> - Change from ${formatISODate(startStation.record_date, { month: 'short', day: 'numeric' })} to ${formatISODate(endStation.record_date, { month: 'short', day: 'numeric' })}
+        </p>`;
+
+        metrics.forEach(m => {
+          const startVal = startStation[m.key] || 0;
+          const endVal = endStation[m.key] || 0;
+          const change = endVal - startVal;
+          const changeClass = change > 0 ? 'ticker-up' : change < 0 ? 'ticker-down' : 'ticker-neutral';
+          const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '—';
+          const changeDisplay = m.isPercent ? `${change >= 0 ? '+' : ''}${change.toFixed(1)}%` : `${change >= 0 ? '+' : ''}${change}`;
+
+          html += `
+            <div class="ticker-metric-card">
+              <div class="ticker-metric-label">${m.label}</div>
+              <div class="ticker-metric-value" style="color: var(--text-primary);">${m.isPercent ? endVal.toFixed(1) + '%' : endVal}</div>
+              <div class="ticker-metric-change ${changeClass}">${arrow} ${changeDisplay}</div>
+            </div>
+          `;
+        });
+
+        display.innerHTML = html;
+        display.style.display = 'grid';
+
+      } catch (e) {
+        console.error('Error updating ticker:', e);
+        display.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 1rem;">Error loading ticker data.</p>';
+        display.style.display = 'block';
+      }
+    }
+
+    // Period Comparison Ticker
+    function updatePeriodTicker(aggregatedData, isGlideslope) {
+      const ticker = document.getElementById('period-ticker');
+      if (!aggregatedData || aggregatedData.length < 2) {
+        ticker.style.display = 'none';
+        return;
+      }
+
+      const earliest = aggregatedData[0];
+      const latest = aggregatedData[aggregatedData.length - 1];
+
+      let startVal, endVal, label;
+      if (isGlideslope) {
+        startVal = earliest.value;
+        endVal = latest.value;
+        label = 'Avg Glideslope';
+      } else {
+        startVal = earliest.actual;
+        endVal = latest.actual;
+        label = 'Actual';
+      }
+
+      const change = endVal - startVal;
+      const changeClass = change > 0 ? 'ticker-up' : change < 0 ? 'ticker-down' : 'ticker-neutral';
+      const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '—';
+      const changeDisplay = isGlideslope ? `${change >= 0 ? '+' : ''}${change.toFixed(1)}%` : `${change >= 0 ? '+' : ''}${change.toFixed(0)}`;
+
+      ticker.innerHTML = `
+        <div class="period-ticker-title">Period Change: ${earliest.label} → ${latest.label}</div>
+        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+          <span style="color: var(--text-muted);">${label}:</span>
+          <span class="font-mono" style="color: var(--text-primary);">${isGlideslope ? startVal.toFixed(1) + '%' : startVal.toFixed(0)}</span>
+          <span style="color: var(--text-muted);">→</span>
+          <span class="font-mono" style="color: var(--text-primary);">${isGlideslope ? endVal.toFixed(1) + '%' : endVal.toFixed(0)}</span>
+          <span class="ticker-change ${changeClass}">${arrow} ${changeDisplay}</span>
+        </div>
+      `;
+      ticker.style.display = 'block';
+    }
+
+    function openScoreboardStationModal(stationName, divisionName) {
+      const div = divisions.find(d => d.name === divisionName);
+      if (!div) return;
+      const station = div.stations.find(s => s.station === stationName);
+      if (!station) return;
+      // Call the main openStationModal function
+      openStationModal(divisionName, stationName);
+    }
+  </script>
+</body>
+</html>
